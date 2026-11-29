@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Keyboard, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 
@@ -46,6 +46,14 @@ export default function CoachScreen() {
   const [rating, setRating] = useState<'up' | 'down' | null>(null);
   const [opening, setOpening] = useState(true);
   const opened = useRef(false);
+  const scrollRef = useRef<ScrollView>(null);
+
+  useEffect(() => {
+    const subscription = Keyboard.addListener('keyboardDidShow', () => {
+      scrollRef.current?.scrollToEnd();
+    });
+    return () => subscription.remove();
+  }, []);
 
   const { data: tasks } = useQuery({ queryKey: ['tasks'], queryFn: taskAPI.getAll });
 
@@ -171,13 +179,20 @@ export default function CoachScreen() {
     ]);
   }
 
+  function confirmReject() {
+    Alert.alert('End this conversation?', "The plan won't be added.", [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'End', style: 'destructive', onPress: () => rejectMutation.mutate() },
+    ]);
+  }
+
   function answerNote(save: boolean) {
     if (save && noteSuggestion) noteMutation.mutate(noteSuggestion);
     setNoteSuggestion(null);
   }
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={styles.container} behavior="padding">
       <View style={styles.header}>
         <Text style={styles.title}>{`Plan ${date}`}</Text>
         {conversation && !closed && (
@@ -192,7 +207,7 @@ export default function CoachScreen() {
         )}
       </View>
 
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+      <ScrollView ref={scrollRef} style={styles.scroll} contentContainerStyle={styles.scrollContent}>
         {conversation?.messages.map((message, index) => (
           <View
             key={index}
@@ -302,8 +317,8 @@ export default function CoachScreen() {
                   accessibilityRole="button"
                   disabled={acceptMutation.isPending || rejectMutation.isPending}
                   style={styles.button}
-                  onPress={() => rejectMutation.mutate()}>
-                  <Text style={styles.buttonLabel}>Reject</Text>
+                  onPress={confirmReject}>
+                  <Text style={styles.buttonLabel}>End conversation</Text>
                 </Pressable>
               </View>
             )}

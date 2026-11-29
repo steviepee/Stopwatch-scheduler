@@ -2389,3 +2389,11 @@ Each iteration appends its results here so the next session knows what worked, w
   - `Keyboard.addListener` is a real instance method (singleton `KeyboardImpl`); `jest.spyOn(Keyboard, 'addListener').mockImplementation(...)` to capture the `keyboardDidShow` callback and invoke it directly works with no native backing needed.
   - `router.back` in this file's `expo-router` mock is a `jest.fn()` created once in the object-literal factory (not recreated per test, and not reset in `beforeEach`), so it accumulates calls across tests in the file — fine for `toHaveBeenCalled()`, would need an explicit `.mockClear()` for a stricter per-test count.
   - `btn-reject` only renders inside `{conversation && proposal && (...)}` — a reject/End-conversation test needs `withProposal()`, not the bare `conversation()` the other message tests use.
+
+## B71.impl. Mobile: Coach keyboard, End conversation
+- **Date:** 2026-11-29
+- **Status:** DONE
+- **Summary:** `src/app/coach/[date].tsx`'s `KeyboardAvoidingView` now always uses `behavior="padding"` (Platform import dropped, no longer needed); a `Keyboard.addListener('keyboardDidShow', ...)` effect calls `scrollRef.current?.scrollToEnd()` on a new ref attached to the message `ScrollView`. `btn-reject` now reads "End conversation" and calls `confirmReject`, which shows `Alert.alert('End this conversation?', "The plan won't be added.", [Cancel, End])` before `rejectMutation.mutate()` runs; only End's `onPress` calls it, Cancel does nothing.
+- **Files changed:** mobile/src/app/coach/[date].tsx, prd.md, progress.md
+- **Verification:** from `mobile/`: `npx jest --ci --forceExit` 407 passed (22 suites, all 17 CoachScreen tests including the 5 new B71 ones); `npx tsc --noEmit` clean; `npx expo export --platform android` succeeded.
+- **Gotchas:** None beyond what B71.tests already logged.

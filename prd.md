@@ -629,10 +629,10 @@ U18 (deploy, APK rebuild, check).
   - [x] Test: no `Reject` label remains on the screen
 
 ### B71.impl — Mobile: Coach keyboard, End conversation
-- **Status:** PENDING
+- **Status:** DONE
 - **Description:** Implement to the contract.
 - **Acceptance Criteria:**
-  - [ ] All B71.tests pass; mobile suite, tsc, and export pass
+  - [x] All B71.tests pass; mobile suite, tsc, and export pass
 
 ### B72.tests — Mobile: chosen Activity highlight, Pomodoro picker
 - **Status:** PENDING
