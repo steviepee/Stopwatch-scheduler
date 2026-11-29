@@ -614,7 +614,7 @@ U18 (deploy, APK rebuild, check).
 ## Follow-ups from U16 (2026-11-29)
 
 ### B71.tests — Mobile: Coach keyboard, End conversation
-- **Status:** PENDING
+- **Status:** DONE
 - **Description:** D138, D139. Coach screen `src/app/coach/[date].tsx`.
 - **Contract:**
   - The screen's `KeyboardAvoidingView` uses `behavior="padding"` on Android as well as iOS
@@ -624,9 +624,9 @@ U18 (deploy, APK rebuild, check).
     `Alert.alert('End this conversation?', "The plan won't be added.", [Cancel, End])`. Only
     **End** calls `coachAPI.reject`; Cancel calls nothing.
 - **Acceptance Criteria:**
-  - [ ] Test: the KeyboardAvoidingView's `behavior` is `padding` with `Platform.OS` set to `android`
-  - [ ] Test: End conversation asks first; End calls reject and goes back, Cancel calls nothing
-  - [ ] Test: no `Reject` label remains on the screen
+  - [x] Test: the KeyboardAvoidingView's `behavior` is `padding` with `Platform.OS` set to `android`
+  - [x] Test: End conversation asks first; End calls reject and goes back, Cancel calls nothing
+  - [x] Test: no `Reject` label remains on the screen
 
 ### B71.impl — Mobile: Coach keyboard, End conversation
 - **Status:** PENDING

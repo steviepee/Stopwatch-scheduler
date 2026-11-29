@@ -1,9 +1,10 @@
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { Alert, StyleSheet } from 'react-native';
+import { Alert, Keyboard, Platform, ScrollView, StyleSheet } from 'react-native';
 
 import CalendarDayScreen from '../app/(tabs)/calendar';
 import { coachAPI, scheduleAPI, settingsAPI, taskAPI, calendarImportAPI } from '../services/api';
+import { router } from 'expo-router';
 import type { Task } from '../types';
 
 // B65 (D94, D100, D101, D103, D111, D117, D118, D121, D123, D127). The PRD gives the screen in
@@ -47,7 +48,7 @@ import type { Task } from '../types';
 //     in `coach-all-day` above the list. Styling, on the testID'd element's own style:
 //     every `on_google` day item shares one backgroundColor; a Block without `on_google` has a
 //     different one (grey); Proposal items have a third (highlighted).
-//   - `btn-accept` ("Accept") and `btn-reject` ("Reject") sit below the Proposal.
+//   - `btn-accept` ("Accept") and `btn-reject` ("End conversation", B71) sit below the Proposal.
 //   - `btn-where-from` ("Where this came from") above the Proposal; pressing it shows
 //     `where-from-list` with one `where-from-<i>` per item: the name, the source label
 //     (`you_said` → `You said`, `history` → `Your history`, `guess` → `Coach's guess`, straight
@@ -68,6 +69,39 @@ import type { Task } from '../types';
 //     destructive button calls `startOver(id)`; the screen then shows the returned conversation.
 //   - A failed send shows `coach-error` with the server's `detail` (for a 409:
 //     `message limit reached`). Accept, Reject and Start over stay enabled.
+//
+// B71 (D138, D139) adds, on top of the above:
+//   - The outer `KeyboardAvoidingView` uses `behavior="padding"` on Android as well as iOS.
+//     Tested by swapping the real component for one that records its own props (below): RNTL v14
+//     only renders host elements, so there is no query that reaches a composite prop like
+//     `behavior` directly.
+//   - On `Keyboard`'s `keyboardDidShow` the message `ScrollView` calls `scrollToEnd` (checked on
+//     the shared `ScrollView.prototype.scrollToEnd` jest fn the RN jest preset installs, not a
+//     ref the test has no access to).
+//   - `btn-reject` keeps its testID but reads **End conversation**. Pressing it calls
+//     `Alert.alert('End this conversation?', "The plan won't be added.", [Cancel, End])` (text
+//     `Cancel` / `End`) before doing anything; only `End`'s `onPress` calls `coachAPI.reject` (and
+//     then, as Reject already did, `router.back()`). No `Reject` text remains anywhere once this
+//     ships.
+
+let mockLatestKavProps: Record<string, unknown> | undefined;
+
+jest.mock('react-native', () => {
+  const RNActual = jest.requireActual('react-native');
+  const ReactActual = jest.requireActual('react');
+  function MockKeyboardAvoidingView(props: Record<string, unknown>) {
+    mockLatestKavProps = props;
+    return ReactActual.createElement(RNActual.View, props, (props as { children?: unknown }).children);
+  }
+  // A Proxy, not a spread: `{...RNActual}` eagerly reads every property, including
+  // dev-only getters (DevMenu, Clipboard, ...) that throw outside a real native runtime.
+  return new Proxy(RNActual, {
+    get(target, prop, receiver) {
+      if (prop === 'KeyboardAvoidingView') return MockKeyboardAvoidingView;
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+});
 
 jest.mock('../services/api', () => ({
   taskAPI: { getAll: jest.fn() },
@@ -398,7 +432,7 @@ describe('the Proposal', () => {
 
     expect(screen.getByTestId('coach-limits')).toHaveTextContent('2 plan changes left, 4 messages left');
     expect(within(screen.getByTestId('btn-accept')).getByText('Accept')).toBeTruthy();
-    expect(within(screen.getByTestId('btn-reject')).getByText('Reject')).toBeTruthy();
+    expect(within(screen.getByTestId('btn-reject')).getByText('End conversation')).toBeTruthy();
   });
 
   it('shows no limits line before the first Proposal', async () => {
@@ -553,5 +587,84 @@ describe('a 409 from the server', () => {
 
     await fireEvent.press(screen.getByTestId('btn-accept'));
     await waitFor(() => expect(mockedCoach.accept).toHaveBeenCalledWith(7));
+  });
+});
+
+describe('Android keyboard handling (B71)', () => {
+  afterEach(() => {
+    Platform.OS = 'ios';
+  });
+
+  it("the KeyboardAvoidingView's behavior is padding with Platform.OS set to android", async () => {
+    Platform.OS = 'android';
+    mockedCoach.openConversation.mockResolvedValue(conversation());
+    await renderWithClient(<CoachScreen />);
+
+    await screen.findByTestId('coach-message-0');
+    expect(mockLatestKavProps?.behavior).toBe('padding');
+  });
+
+  it('scrolls the message list to the end when the keyboard shows', async () => {
+    let keyboardDidShowHandler: ((event: unknown) => void) | undefined;
+    const addListenerSpy = jest.spyOn(Keyboard, 'addListener').mockImplementation((event: string, listener: any) => {
+      if (event === 'keyboardDidShow') keyboardDidShowHandler = listener;
+      return { remove: jest.fn() } as any;
+    });
+
+    try {
+      mockedCoach.openConversation.mockResolvedValue(conversation());
+      await renderWithClient(<CoachScreen />);
+      await screen.findByTestId('coach-message-0');
+
+      expect(keyboardDidShowHandler).toBeDefined();
+      const scrollToEnd = ScrollView.prototype.scrollToEnd as jest.Mock;
+      const callsBefore = scrollToEnd.mock.calls.length;
+
+      await act(async () =>
+        keyboardDidShowHandler?.({ duration: 250, easing: 'keyboard', endCoordinates: { height: 300, screenX: 0, screenY: 0, width: 0 } })
+      );
+
+      expect(scrollToEnd.mock.calls.length).toBeGreaterThan(callsBefore);
+    } finally {
+      addListenerSpy.mockRestore();
+    }
+  });
+});
+
+describe('End conversation (B71)', () => {
+  it('reads "End conversation", with no Reject text left on the screen', async () => {
+    mockedCoach.openConversation.mockResolvedValue(withProposal());
+    await renderWithClient(<CoachScreen />);
+    await screen.findByTestId('btn-reject');
+
+    expect(within(screen.getByTestId('btn-reject')).getByText('End conversation')).toBeTruthy();
+    expect(screen.queryByText('Reject')).toBeNull();
+  });
+
+  it('asks first; End calls reject and goes back, Cancel calls nothing', async () => {
+    mockedCoach.openConversation.mockResolvedValue(withProposal());
+    mockedCoach.reject.mockResolvedValue({});
+    await renderWithClient(<CoachScreen />);
+    await screen.findByTestId('btn-reject');
+
+    await fireEvent.press(screen.getByTestId('btn-reject'));
+
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    const [title, message, buttons] = alertSpy.mock.calls[0];
+    expect(title).toBe('End this conversation?');
+    expect(message).toBe("The plan won't be added.");
+    expect(mockedCoach.reject).not.toHaveBeenCalled();
+
+    const cancel = buttons.find((b: { text?: string }) => b.text === 'Cancel');
+    const end = buttons.find((b: { text?: string }) => b.text === 'End');
+    expect(cancel).toBeDefined();
+    expect(end).toBeDefined();
+
+    await act(async () => cancel.onPress?.());
+    expect(mockedCoach.reject).not.toHaveBeenCalled();
+
+    await act(async () => end.onPress());
+    await waitFor(() => expect(mockedCoach.reject).toHaveBeenCalledWith(7));
+    expect(router.back).toHaveBeenCalled();
   });
 });
