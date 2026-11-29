@@ -20,6 +20,10 @@ D122) before B60; B60–B67, B69 and B70 stay HOLD until U17 is done, then go PE
 clock formatter). Then U16 (ship
 and gate). B68 is HOLD and only becomes PENDING if U15's link check fails.
 
+**Follow-ups from U16 (2026-11-29):** D133–D140, B71–B77, U18. Phone first: B71 (Coach
+keyboard, End conversation) → B72 → B73 → B74, then web B75 → B76, then B77 (landscape), then
+U18 (deploy, APK rebuild, check).
+
 **Statuses:** `PENDING` is the loop's. `USER` is the user's, by hand; the loop never picks it.
 `HOLD` is not picked either.
 
@@ -68,6 +72,14 @@ and gate). B68 is HOLD and only becomes PENDING if U15's link check fails.
 | D130 | Guessed lengths aren't saved (U17) | On accept, a new Activity gets its item's length as its Intended length only when that item's `source` is `you_said`. Otherwise its Intended length stays empty |
 | D131 | Context is fixed at open (U17) | The context is built once, when the conversation opens, and reused for every call. After a calendar or Schedule change, the Coach tells the user to start over to see it |
 | D132 | Save a Block as a Recording (U17) | Every Block on the calendar day view, on both clients, has **Save as Recording**: the hand-entered Recording form opens filled from the Block (Activity, start, length), editable, and saves through the existing path. Turns a guessed or Intended length into real history in one step |
+| D133 | Pomodoro Recordings section (U16) | The Recordings screen, both clients, has a two-way switch **Recordings / Pomodoro**, default Recordings. A Pomodoro Recording is one with `pomodoro_work_intervals` set; no schema change. Search and the date filters work inside the chosen section. Pomodoro work still counts toward Activity averages, unchanged |
+| D134 | Pomodoro Activity picker (U16) | Choosing an Activity to start a Pomodoro run lists only Activities with at least one Pomodoro Recording, with **Show all Activities** to list every one. With no Pomodoro history yet, it lists all. **New Activity** stays |
+| D135 | Recordings grouped by month (U16) | The list (in either section) is grouped by month, newest first. The newest month is open; older months are collapsed headers with their count (`October 2026 · 14`), tap to open or close. While search or a date filter is active, every group with a match is open |
+| D136 | Tapped Activity shows as chosen (U16) | In the phone's Save Recording sheet, the tapped Activity row (or **None**, or **+ New Activity**) is highlighted like the Pomodoro picker's selected row, and a line above Save reads `Activity: <name>` (`Activity: none`). Saving behaviour is unchanged. The web keeps its dropdown |
+| D137 | Coach tab (U16) | A **Coach** tab on both clients (phone bottom bar, last; web top tab bar, before Options), with a date chooser (today or later, default tomorrow) and **Plan with Coach**, opening the same Coach screen as the calendar button for that date. The calendar's Plan with Coach stays. Supersedes the "Coach tab later" part of D103 |
+| D138 | End conversation (U16) | The Coach's **Reject** button is renamed **End conversation**, asks first (`End this conversation? The plan won't be added.`), then does what Reject did. The stored status stays `rejected` |
+| D139 | Coach input above the keyboard (U16) | On Android the Coach screen's input and Send stay visible above the keyboard while typing, and the message list scrolls to the newest message when the keyboard opens. Ships over the air, before landscape |
+| D140 | Landscape (U16) | The phone app follows the device's rotation (`orientation: "default"`). Native config, so it ships in a new preview APK (U18). Every screen must be usable in landscape: content that no longer fits scrolls |
 
 ## Rules for this PRD
 
@@ -591,9 +603,179 @@ and gate). B68 is HOLD and only becomes PENDING if U15's link check fails.
      the Activity's average changes.
   7. Start over on another date; the old conversation shows `abandoned` in Coach usage.
   8. Coach usage in the app agrees with the Anthropic console's usage page within a few
-     cents. Run `scripts/coach_metrics.py --csv` once against local MySQL to see the report
+     cents. Run `python scripts/coach_metrics.py --csv /tmp/coach` from `backend/` with the venv
+     active, once, against local MySQL (it writes `/tmp/coach-conversations.csv` and `/tmp/coach-calls.csv`) to see the report
      shape (the real data is on Azure; pointing `DB_*` there needs your IP on the server's
      firewall).
   Record results in `progress.md`.
 - **Acceptance Criteria:**
   - [ ] All eight pass on both clients where they apply; any failure recorded with the task it reopens
+
+## Follow-ups from U16 (2026-11-29)
+
+### B71.tests — Mobile: Coach keyboard, End conversation
+- **Status:** PENDING
+- **Description:** D138, D139. Coach screen `src/app/coach/[date].tsx`.
+- **Contract:**
+  - The screen's `KeyboardAvoidingView` uses `behavior="padding"` on Android as well as iOS
+    (Expo 57 is edge-to-edge, so the window no longer resizes for the keyboard by itself).
+  - On `keyboardDidShow` the message `ScrollView` scrolls to the end.
+  - `btn-reject` keeps its testID, reads **End conversation**, and on press shows
+    `Alert.alert('End this conversation?', "The plan won't be added.", [Cancel, End])`. Only
+    **End** calls `coachAPI.reject`; Cancel calls nothing.
+- **Acceptance Criteria:**
+  - [ ] Test: the KeyboardAvoidingView's `behavior` is `padding` with `Platform.OS` set to `android`
+  - [ ] Test: End conversation asks first; End calls reject and goes back, Cancel calls nothing
+  - [ ] Test: no `Reject` label remains on the screen
+
+### B71.impl — Mobile: Coach keyboard, End conversation
+- **Status:** PENDING
+- **Description:** Implement to the contract.
+- **Acceptance Criteria:**
+  - [ ] All B71.tests pass; mobile suite, tsc, and export pass
+
+### B72.tests — Mobile: chosen Activity highlight, Pomodoro picker
+- **Status:** PENDING
+- **Description:** D134, D136. Stopwatch tab `(tabs)/index.tsx`.
+- **Contract:**
+  - **Save Recording sheet:** each Activity row gets `testID="activity-<id>"`. The selected row
+    (`activity-none`, `activity-<id>` or `activity-new`) has `accessibilityState={{ selected: true }}`
+    and the `activityRowSelected` style; others have `selected: false`. A `testID="selected-activity-line"`
+    text above the buttons reads `Activity: <name>`, `Activity: none` when None or nothing is
+    chosen, or `Activity: <typed name> (new)` for + New Activity.
+  - **Pomodoro picker:** reads `['sessions']` (`sessionAPI.getAll`). It lists only Activities
+    with at least one session whose `pomodoro_work_intervals` is not null, plus a
+    `testID="pomodoro-show-all"` toggle reading `Show all Activities` / `Show Pomodoro Activities`.
+    With no Pomodoro sessions, it lists every Activity and hides the toggle. `pomodoro-activity-new`
+    is always there.
+- **Acceptance Criteria:**
+  - [ ] Test: tapping an Activity marks only that row selected and updates the Activity line; None and New do too
+  - [ ] Test: saving after a tap still sends that `task_id`
+  - [ ] Test: Pomodoro picker lists only Pomodoro Activities; Show all lists every one; no Pomodoro history lists all with no toggle
+
+### B72.impl — Mobile: chosen Activity highlight, Pomodoro picker
+- **Status:** PENDING
+- **Description:** Implement to the contract.
+- **Acceptance Criteria:**
+  - [ ] All B72.tests pass; mobile suite, tsc, and export pass
+
+### B73.tests — Mobile: Recordings sections and month groups
+- **Status:** PENDING
+- **Description:** D133, D135. `(tabs)/recordings.tsx`.
+- **Contract:**
+  - A two-way switch at the top: `testID="section-recordings"` and `testID="section-pomodoro"`,
+    selected one with `accessibilityState={{ selected: true }}`, default Recordings. Recordings
+    shows sessions with `pomodoro_work_intervals` null; Pomodoro shows the rest.
+  - The visible list is grouped by month of `created_at` in local time, newest first. Each group
+    has a header `testID="month-<YYYY-MM>"` reading `<Month YYYY> · <count>`. The newest group is
+    open, older ones closed; pressing a header toggles it. With search text or a date filter set,
+    every group with a match is open.
+  - Search, date filters, the actions sheet and Add manually work as before inside the chosen section.
+- **Acceptance Criteria:**
+  - [ ] Test: default section hides Pomodoro Recordings; the Pomodoro section shows only them
+  - [ ] Test: months group newest first with counts; only the newest is open; a header press toggles
+  - [ ] Test: a search opens every group with a match and searches only the chosen section
+
+### B73.impl — Mobile: Recordings sections and month groups
+- **Status:** PENDING
+- **Description:** Implement to the contract.
+- **Acceptance Criteria:**
+  - [ ] All B73.tests pass; mobile suite, tsc, and export pass
+
+### B74.tests — Mobile: Coach tab
+- **Status:** PENDING
+- **Description:** D137. New tab file `(tabs)/plan.tsx` (not `coach.tsx`, to stay clear of the
+  `coach/[date]` route), `Tabs.Screen name="plan"`, title `Coach`, last in the bar.
+- **Contract:**
+  - The tab shows the chosen date (default tomorrow, local), previous / next day buttons
+    (`btn-plan-prev`, `btn-plan-next`; prev disabled at today), and `btn-plan-coach` reading
+    **Plan with Coach**, which pushes `/coach/<YYYY-MM-DD>`.
+  - Offline: `btn-plan-coach` disabled with B65's offline message.
+  - The calendar's Plan with Coach is unchanged.
+- **Acceptance Criteria:**
+  - [ ] Test: defaults to tomorrow; prev stops at today; Plan with Coach pushes the chosen date's route
+  - [ ] Test: disabled offline with the message
+  - [ ] Test: the tab layout has a `plan` screen titled Coach
+
+### B74.impl — Mobile: Coach tab
+- **Status:** PENDING
+- **Description:** Implement to the contract.
+- **Acceptance Criteria:**
+  - [ ] All B74.tests pass; mobile suite, tsc, and export pass
+
+### B75.tests — Web: Recordings sections, month groups, Pomodoro picker
+- **Status:** PENDING
+- **Description:** D133–D135 on the web. Recordings in `SessionList.tsx`; picker in `Stopwatch.tsx`.
+- **Contract:**
+  - `SessionList`: buttons `section-recordings` / `section-pomodoro` (`aria-pressed`), same split as
+    B73; month groups with header buttons `data-testid="month-<YYYY-MM>"` reading `<Month YYYY> · <count>`,
+    same open rules as B73.
+  - `Stopwatch` gains a `sessions: StopwatchSession[]` prop, passed by `HomePage`. Its Pomodoro
+    picker follows B72's rule, with `data-testid="pomodoro-show-all"`.
+- **Acceptance Criteria:**
+  - [ ] Test: sections split Recordings and Pomodoro; months group, newest open, header toggles, search opens matches
+  - [ ] Test: Pomodoro picker filter and Show all, and the no-history case
+
+### B75.impl — Web: Recordings sections, month groups, Pomodoro picker
+- **Status:** PENDING
+- **Description:** Implement to the contract.
+- **Acceptance Criteria:**
+  - [ ] All B75.tests pass; web suite, tsc, and build pass
+
+### B76.tests — Web: Coach tab, End conversation
+- **Status:** PENDING
+- **Description:** D137, D138 on the web.
+- **Contract:**
+  - `HomePage` tabs gain `{ key: 'coach', label: 'Coach' }` before Options. It shows a date
+    input (`data-testid="plan-date"`, min today, default tomorrow) and `btn-plan-coach`, which
+    renders `CoachPanel` for that date; closing it returns to the date chooser. Offline: disabled
+    with the message, as in CalendarView.
+  - In `CoachPanel`, `btn-reject` reads **End conversation** and asks with
+    `window.confirm("End this conversation? The plan won't be added.")` before rejecting.
+- **Acceptance Criteria:**
+  - [ ] Test: Coach tab defaults to tomorrow and opens the panel for the chosen date
+  - [ ] Test: End conversation confirms first; declining calls nothing
+
+### B76.impl — Web: Coach tab, End conversation
+- **Status:** PENDING
+- **Description:** Implement to the contract. Update CoachPanel.test.tsx's Reject expectations
+  only where B76.tests requires.
+- **Acceptance Criteria:**
+  - [ ] All B76.tests pass; web suite, tsc, and build pass
+
+### B77.tests — Mobile: landscape
+- **Status:** PENDING
+- **Description:** D140.
+- **Contract:**
+  - `app.json` `expo.orientation` is `"default"`.
+  - Every tab screen, Settings, the Activity screen and the Coach screen put their content in a
+    `ScrollView` (or a list) so nothing is cut off at landscape height; fixed heights tied to
+    the portrait window height are replaced by flexible layout.
+- **Acceptance Criteria:**
+  - [ ] Test: app.json orientation is `default`
+  - [ ] Test: with `useWindowDimensions` mocked to 844×390, each listed screen renders its main content inside a scroll container
+
+### B77.impl — Mobile: landscape
+- **Status:** PENDING
+- **Description:** Implement to the contract. Native config change: needs U18's APK build.
+- **Acceptance Criteria:**
+  - [ ] All B77.tests pass; mobile suite, tsc, and export pass
+
+### U18. USER — Ship the follow-ups, APK rebuild, check
+- **Status:** USER
+- **Description:** From the repo root, with everything committed:
+  ```bash
+  ./deploy.sh
+  cd mobile && eas build --profile preview --platform android
+  ```
+  Install the new APK on the phone when the build finishes (link in the EAS output). Then:
+  1. Coach: type a long message on the phone; the input stays above the keyboard. End
+     conversation asks first.
+  2. Coach tab on both clients opens tomorrow's conversation; the calendar button still works.
+  3. Save a Recording by tapping an Activity: the row highlights and the Activity line shows it.
+  4. Start a Pomodoro: only Pomodoro Activities listed; Show all works.
+  5. Recordings: the Pomodoro switch splits them; months collapse; search finds older ones.
+  6. Rotate the phone on every tab, Settings and the Coach: the app turns and nothing is cut off.
+  Record results in `progress.md`.
+- **Acceptance Criteria:**
+  - [ ] All six pass; any failure recorded with the task it reopens

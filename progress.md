@@ -2361,3 +2361,16 @@ Each iteration appends its results here so the next session knows what worked, w
   - `coachAPI` is read only inside the panel's effect and handlers, so CalendarView's other test files (whose api mocks lack `coachAPI`) still pass.
   - React act() warnings print from the open effect in the CoachPanel tests; harmless.
   - A Bash call combining `cat >> file <<'EOF'` with `git add`/`commit` was refused whole ("Parser skipped input"); write the entry to a temp file and append it with python3, then run git separately.
+
+## U16. USER: Ship and Build 3a gate
+- **Date:** 2026-11-29
+- **Status:** IN PROGRESS (steps 1-7 pass; step 8 not yet run)
+- **Summary:** Deployed 0e277e8 (revision 0000012, healthy; phone OTA on preview, android runtime 79f63178). User reports steps 1-7 working on both clients. Step 8 (Coach usage vs the Anthropic console, `coach_metrics.py --csv`) still to do; the PRD's `--csv` had no path and would fail, fixed in prd.md.
+- **Findings** (became D133-D140, B71-B77, U18):
+  - Pomodoro Recordings should sit in their own section (no schema change: `pomodoro_work_intervals` already marks them), and the Pomodoro Activity picker should list only Activities with Pomodoro history, with a way to see all.
+  - The Recordings list is too long to scroll; group by month.
+  - Phone Save Recording sheet: tapping an Activity row did select it, but nothing highlighted, so it looked broken and the user typed full names instead.
+  - The Coach is hard to find on the calendar; wants a Coach tab too (calendar button stays).
+  - Reject ends the whole conversation, so it should say so: End conversation.
+  - Main Coach problem: on Android the keyboard covers the input (KeyboardAvoidingView had no `behavior` on Android; Expo 57 is edge-to-edge). Fix first, over the air.
+  - Wants landscape (app.json locks portrait); native change, new APK.
