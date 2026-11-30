@@ -654,10 +654,10 @@ U18 (deploy, APK rebuild, check).
   - [x] Test: Pomodoro picker lists only Pomodoro Activities; Show all lists every one; no Pomodoro history lists all with no toggle
 
 ### B72.impl — Mobile: chosen Activity highlight, Pomodoro picker
-- **Status:** PENDING
+- **Status:** DONE
 - **Description:** Implement to the contract.
 - **Acceptance Criteria:**
-  - [ ] All B72.tests pass; mobile suite, tsc, and export pass
+  - [x] All B72.tests pass; mobile suite, tsc, and export pass
 
 ### B73.tests — Mobile: Recordings sections and month groups
 - **Status:** PENDING

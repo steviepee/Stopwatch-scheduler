@@ -2409,3 +2409,13 @@ Each iteration appends its results here so the next session knows what worked, w
   - `accessibilityState.selected` is read via `screen.getByTestId(id).props.accessibilityState?.selected`; RNTL's `toBeSelected()` matcher exists but reading the raw prop was simpler to assert `false` on the non-selected rows too (a bare `toBeSelected()` only has a "truthy" sense).
   - The contract's "Attach to Laundry" case is not pinned by a new B72 test; the existing B36 row-selection tests already send `task_id` for that path, and `selected-activity-line` would read `Activity: Laundry` the same as any other chosen task — left to B72.impl to follow the general rule rather than special-casing it in a test.
   - `pomodoro_work_intervals: null` (not just a session with none set) is what the contract means by "no Pomodoro history" — a session existing for an Activity with that field explicitly null does not qualify it, used in the "hides the toggle" test to make sure the impl checks the field's value, not merely the session's existence.
+
+## B72.impl. Mobile: chosen Activity highlight, Pomodoro picker
+- **Date:** 2026-11-29
+- **Status:** DONE
+- **Summary:** `(tabs)/index.tsx`'s Save Recording sheet rows (`activity-none`, `activity-<id>`, `activity-new`) now carry `accessibilityState={{ selected }}` and the `activityRowSelected` style, and a `selected-activity-line` text above Cancel/Save reads `Activity: <name>`, `Activity: none`, or `Activity: <typed name> (new)`. The Pomodoro picker now reads `['sessions']` (`sessionAPI.getAll()`) into a `pomodoroTaskIds` set (tasks with a session whose `pomodoro_work_intervals` is non-null) and filters its Activity list to that set by default; a `pomodoro-show-all` toggle (rendered only when the set is non-empty) switches between the filtered and full list and flips its own label.
+- **Files changed:** mobile/src/app/(tabs)/index.tsx, prd.md, progress.md
+- **Verification:** from `mobile/`: `npx jest --ci --forceExit` 415 passed (all of StopwatchScreen.test.tsx's 63, including the 8 new B72 ones); `npx tsc --noEmit` clean; `npx expo export --platform android` succeeded.
+- **Gotchas:**
+  - `useQuery({ queryKey: ['sessions'], queryFn: sessionAPI.getAll })` fails `tsc` — `sessionAPI.getAll` takes an optional `taskId: number`, which collides with React Query's own call signature (it passes a `QueryFunctionContext`, not a number). Needed `queryFn: () => sessionAPI.getAll()` instead, matching the existing `settingsAPI.getPomodoro` pattern already in this file.
+  - The `pomodoro-show-all` toggle sits right after the picker's `ScrollView` (before the `pickerNew` name field), outside the scroll area, so it stays visible regardless of list length.

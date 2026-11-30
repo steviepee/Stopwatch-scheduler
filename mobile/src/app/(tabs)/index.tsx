@@ -5,7 +5,7 @@ import { GlassView } from 'expo-glass-effect';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { colors, radii, spacing, touchTarget, typography } from '@/theme/tokens';
-import { settingsAPI, taskAPI } from '@/services/api';
+import { sessionAPI, settingsAPI, taskAPI } from '@/services/api';
 import { useCreateSession } from '@/services/mutations';
 import { usePomodoro, useTimer } from '@/timer/store';
 import { formatElapsed } from '@/timer/format';
@@ -65,6 +65,7 @@ export default function StopwatchScreen() {
     queryKey: ['settings', 'pomodoro'],
     queryFn: () => settingsAPI.getPomodoro(),
   });
+  const { data: sessions } = useQuery({ queryKey: ['sessions'], queryFn: () => sessionAPI.getAll() });
   const pomodoroConfig: PomodoroConfig = pomodoroSettings
     ? {
         workMinutes: pomodoroSettings.work_minutes,
@@ -82,7 +83,24 @@ export default function StopwatchScreen() {
   const [pickerTask, setPickerTask] = useState<Task | undefined>(undefined);
   const [pickerNew, setPickerNew] = useState(false);
   const [pickerNewName, setPickerNewName] = useState('');
+  const [showAllPomodoro, setShowAllPomodoro] = useState(false);
   const pickerReady = pickerNew ? pickerNewName.trim() !== '' : pickerTask !== undefined;
+
+  const pomodoroTaskIds = useMemo(() => {
+    const ids = new Set<number>();
+    for (const session of sessions ?? []) {
+      if (session.task_id !== undefined && session.pomodoro_work_intervals != null) {
+        ids.add(session.task_id);
+      }
+    }
+    return ids;
+  }, [sessions]);
+  const hasPomodoroHistory = pomodoroTaskIds.size > 0;
+  const pomodoroTasks = useMemo(() => {
+    const list = tasks ?? [];
+    if (!hasPomodoroHistory || showAllPomodoro) return list;
+    return list.filter((task) => pomodoroTaskIds.has(task.id));
+  }, [tasks, hasPomodoroHistory, showAllPomodoro, pomodoroTaskIds]);
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [savingRun, setSavingRun] = useState(false);
@@ -117,6 +135,7 @@ export default function StopwatchScreen() {
     setPickerTask(undefined);
     setPickerNew(false);
     setPickerNewName('');
+    setShowAllPomodoro(false);
   };
 
   const startRun = () => {
@@ -320,7 +339,7 @@ export default function StopwatchScreen() {
         <View testID="pomodoro-picker" style={styles.sheet}>
           <Text style={styles.sheetTitle}>Choose an Activity</Text>
           <ScrollView style={styles.activityList}>
-            {(tasks ?? []).map((task) => (
+            {pomodoroTasks.map((task) => (
               <Pressable
                 key={task.id}
                 testID={`pomodoro-activity-${task.id}`}
@@ -346,6 +365,17 @@ export default function StopwatchScreen() {
               <Text style={styles.activityLabel}>+ New Activity</Text>
             </Pressable>
           </ScrollView>
+          {hasPomodoroHistory && (
+            <Pressable
+              testID="pomodoro-show-all"
+              accessibilityRole="button"
+              onPress={() => setShowAllPomodoro((prev) => !prev)}
+            >
+              <Text style={styles.textMuted}>
+                {showAllPomodoro ? 'Show Pomodoro Activities' : 'Show all Activities'}
+              </Text>
+            </Pressable>
+          )}
           {pickerNew && (
             <TextInput
               testID="pomodoro-new-name"
@@ -405,7 +435,8 @@ export default function StopwatchScreen() {
             <Pressable
               testID="activity-none"
               accessibilityRole="button"
-              style={styles.activityRow}
+              accessibilityState={{ selected: !selectedTask && !selectedNewActivity }}
+              style={[styles.activityRow, !selectedTask && !selectedNewActivity && styles.activityRowSelected]}
               onPress={() => selectTask(undefined)}
             >
               <Text style={styles.activityLabel}>None</Text>
@@ -413,8 +444,10 @@ export default function StopwatchScreen() {
             {filteredTasks.map((task) => (
               <Pressable
                 key={task.id}
+                testID={`activity-${task.id}`}
                 accessibilityRole="button"
-                style={styles.activityRow}
+                accessibilityState={{ selected: selectedTask?.id === task.id }}
+                style={[styles.activityRow, selectedTask?.id === task.id && styles.activityRowSelected]}
                 onPress={() => selectTask(task)}
               >
                 <Text style={styles.activityLabel}>
@@ -426,13 +459,19 @@ export default function StopwatchScreen() {
               <Pressable
                 testID="activity-new"
                 accessibilityRole="button"
-                style={styles.activityRow}
+                accessibilityState={{ selected: selectedNewActivity }}
+                style={[styles.activityRow, selectedNewActivity && styles.activityRowSelected]}
                 onPress={selectNewActivity}
               >
                 <Text style={styles.activityLabel}>{`+ New Activity: '${trimmedName}'`}</Text>
               </Pressable>
             )}
           </ScrollView>
+          <Text testID="selected-activity-line" style={styles.textMuted}>
+            {selectedNewActivity
+              ? `Activity: ${trimmedName} (new)`
+              : `Activity: ${selectedTask?.name ?? 'none'}`}
+          </Text>
           <View style={styles.sheetActions}>
             <ActionButton testID="btn-cancel" label="Cancel" onPress={closeSheet} variant="muted" />
             <ActionButton testID="btn-save-confirm" label="Save" onPress={handleSave} />
