@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useStopwatch } from '../hooks/useStopwatch';
-import { Task, StopwatchSessionCreate } from '../types';
+import { StopwatchSession, Task, StopwatchSessionCreate } from '../types';
 import { settingsAPI } from '../services/api';
 import {
   canFinish,
@@ -60,12 +60,13 @@ const playReminder = (phase: PomodoroPhase, audio: { current: AudioContext | nul
 
 interface StopwatchProps {
   tasks: Task[];
+  sessions?: StopwatchSession[];
   onSaveTime: (taskId: number, duration: number, notes?: string) => void;
   onSaveSession: (session: StopwatchSessionCreate) => void;
   onModalChange?: (isOpen: boolean) => void;
 }
 
-export default function Stopwatch({ tasks, onSaveTime, onSaveSession, onModalChange }: StopwatchProps) {
+export default function Stopwatch({ tasks, sessions = [], onSaveTime, onSaveSession, onModalChange }: StopwatchProps) {
   const { time, isRunning, startTime, start, pause, reset, formatTime } = useStopwatch();
   const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
   const [sessionActivityChoice, setSessionActivityChoice] = useState('');
@@ -78,6 +79,7 @@ export default function Stopwatch({ tasks, onSaveTime, onSaveSession, onModalCha
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerChoice, setPickerChoice] = useState('');
   const [pickerNewName, setPickerNewName] = useState('');
+  const [showAllActivities, setShowAllActivities] = useState(false);
   const [config, setConfig] = useState<PomodoroConfig>(DEFAULT_CONFIG);
   const [finished, setFinished] = useState<FinishedPomodoro | null>(null);
   const [, setTick] = useState(0);
@@ -144,6 +146,12 @@ export default function Stopwatch({ tasks, onSaveTime, onSaveSession, onModalCha
   };
 
   const pickerReady = pickerChoice === '__new__' ? pickerNewName.trim() !== '' : pickerChoice !== '';
+
+  const pomodoroTaskIds = new Set(
+    sessions.filter((s) => s.pomodoro_work_intervals != null && s.task_id != null).map((s) => s.task_id as number)
+  );
+  const hasPomodoroHistory = pomodoroTaskIds.size > 0;
+  const pickerTasks = hasPomodoroHistory && !showAllActivities ? tasks.filter((t) => pomodoroTaskIds.has(t.id)) : tasks;
 
   const handleRunStart = () => {
     if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
@@ -336,7 +344,7 @@ export default function Stopwatch({ tasks, onSaveTime, onSaveSession, onModalCha
         ) : pickerOpen ? (
           <div data-testid="pomodoro-picker" className="glass-inner rounded-xl p-4 mb-6 space-y-2 text-white">
             <p className="text-sm text-white/70">Choose an Activity</p>
-            {tasks.map((task) => (
+            {pickerTasks.map((task) => (
               <button
                 key={task.id}
                 data-testid={`pomodoro-activity-${task.id}`}
@@ -357,6 +365,15 @@ export default function Stopwatch({ tasks, onSaveTime, onSaveSession, onModalCha
             >
               + New Activity
             </button>
+            {hasPomodoroHistory && (
+              <button
+                data-testid="pomodoro-show-all"
+                onClick={() => setShowAllActivities((v) => !v)}
+                className="w-full text-left py-1 px-4 rounded-xl text-xs text-white/60 hover:text-white"
+              >
+                {showAllActivities ? 'Show Pomodoro Activities' : 'Show all Activities'}
+              </button>
+            )}
             {pickerChoice === '__new__' && (
               <input
                 data-testid="pomodoro-new-name"

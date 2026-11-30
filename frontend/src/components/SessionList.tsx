@@ -276,24 +276,61 @@ export default function SessionList({
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editName, setEditName] = useState('');
   const [isCalendarAuthenticated, setIsCalendarAuthenticated] = useState(false);
+  const [section, setSection] = useState<'recordings' | 'pomodoro'>('recordings');
   const [searchQuery, setSearchQuery] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [openActionsId, setOpenActionsId] = useState<number | null>(null);
   const [sessionOverrides, setSessionOverrides] = useState<Record<number, StopwatchSession>>({});
+  const [toggledMonths, setToggledMonths] = useState<Set<string>>(new Set());
 
   const filteredSessions = useMemo(() => {
     const q = searchQuery.toLowerCase();
     const from = dateFrom ? new Date(dateFrom) : null;
     const to = dateTo ? new Date(dateTo + 'T23:59:59') : null;
     return sessions.filter(s => {
+      const isPomodoro = s.pomodoro_work_intervals != null;
+      if (section === 'pomodoro' ? !isPomodoro : isPomodoro) return false;
       if (q && !s.name.toLowerCase().includes(q)) return false;
       const created = new Date(s.created_at);
       if (from && created < from) return false;
       if (to && created > to) return false;
       return true;
     });
-  }, [sessions, searchQuery, dateFrom, dateTo]);
+  }, [sessions, section, searchQuery, dateFrom, dateTo]);
+
+  const monthGroups = useMemo(() => {
+    const groups = new Map<string, StopwatchSession[]>();
+    for (const s of filteredSessions) {
+      const created = new Date(s.created_at);
+      const key = `${created.getFullYear()}-${(created.getMonth() + 1).toString().padStart(2, '0')}`;
+      const list = groups.get(key);
+      if (list) list.push(s);
+      else groups.set(key, [s]);
+    }
+    return Array.from(groups.entries())
+      .sort((a, b) => (a[0] < b[0] ? 1 : -1))
+      .map(([key, items], index) => ({
+        key,
+        items,
+        label: new Date(items[0].created_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+        isNewest: index === 0,
+      }));
+  }, [filteredSessions]);
+
+  const forceOpenMonths = searchQuery.trim() !== '' || dateFrom !== '' || dateTo !== '';
+
+  const isMonthOpen = (key: string, isNewest: boolean) =>
+    forceOpenMonths || (toggledMonths.has(key) ? !isNewest : isNewest);
+
+  const toggleMonth = (key: string) => {
+    setToggledMonths(prev => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
 
   useEffect(() => {
     checkCalendarAuth();
@@ -441,6 +478,26 @@ export default function SessionList({
         />
       )}
 
+      {/* Section switch */}
+      <div className="flex gap-2 mb-4">
+        <button
+          data-testid="section-recordings"
+          aria-pressed={section === 'recordings'}
+          onClick={() => setSection('recordings')}
+          className={`glass-button text-xs py-1 px-3 rounded-lg ${section === 'recordings' ? 'bg-white/30' : ''}`}
+        >
+          Recordings
+        </button>
+        <button
+          data-testid="section-pomodoro"
+          aria-pressed={section === 'pomodoro'}
+          onClick={() => setSection('pomodoro')}
+          className={`glass-button text-xs py-1 px-3 rounded-lg ${section === 'pomodoro' ? 'bg-white/30' : ''}`}
+        >
+          Pomodoro
+        </button>
+      </div>
+
       {/* Filters */}
       <div className="mb-4 space-y-3">
         <input
@@ -480,7 +537,21 @@ export default function SessionList({
         <p className="text-white/70 text-center py-8">No recordings match your filters.</p>
       ) : (
         <div className="space-y-3 max-h-96 overflow-y-auto pr-2 custom-scrollbar">
-          {filteredSessions.map((session) => {
+          {monthGroups.map((group) => {
+            const open = isMonthOpen(group.key, group.isNewest);
+            return (
+              <div key={group.key}>
+                <button
+                  type="button"
+                  data-testid={`month-${group.key}`}
+                  onClick={() => toggleMonth(group.key)}
+                  className="w-full text-left text-white/70 text-sm font-semibold py-2 px-1"
+                >
+                  {`${group.label} · ${group.items.length}`}
+                </button>
+                {open && (
+                  <div className="space-y-3">
+                    {group.items.map((session) => {
             const effectiveSession = sessionOverrides[session.id] ?? session;
             const linkedActivity = tasks.find(t => t.id === effectiveSession.task_id);
             return (
@@ -589,6 +660,11 @@ export default function SessionList({
                 />
               )}
             </div>
+            );
+                    })}
+                  </div>
+                )}
+              </div>
             );
           })}
         </div>

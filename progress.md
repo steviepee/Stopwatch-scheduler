@@ -2478,3 +2478,14 @@ Each iteration appends its results here so the next session knows what worked, w
   - `section-recordings` / `section-pomodoro` are read via `toHaveAttribute('aria-pressed', 'true'/'false')` (string values, per the PRD's own `aria-pressed` wording), not `accessibilityState` (that's the mobile/RNTL idiom, not web).
   - Month headers are matched by `getAllByTestId(/^month-\d{4}-\d{2}$/)` and read by `toHaveTextContent`, so the implementation can use any element type (button or div) as long as it carries the testid and is clickable.
   - Reused `RUN_TASKS` (ids 3, 4) from the existing Pomodoro description block in `Stopwatch.test.tsx` plus one extra local task (id 5, "Yoga") for the new describe block, rather than redefining fixtures already in scope.
+
+## B75.impl. Web: Recordings sections, month groups, Pomodoro picker
+- **Date:** 2026-11-29
+- **Status:** DONE
+- **Summary:** `SessionList.tsx` gained a `section-recordings`/`section-pomodoro` switch (`aria-pressed`, default Recordings) that filters sessions by `pomodoro_work_intervals` before search/date filtering, plus month grouping of the filtered list (`month-<YYYY-MM>` header buttons reading `<Month YYYY> · <count>`, newest open by default via an `isNewest`/toggled-set formula, others closed, any active search or date filter force-opens every group). `Stopwatch.tsx` gained an optional `sessions: StopwatchSession[]` prop (default `[]`, passed by `HomePage`); the Pomodoro picker now filters to Activities with a session whose `pomodoro_work_intervals` is non-null, with a `pomodoro-show-all` toggle shown only when that set is non-empty.
+- **Files changed:** frontend/src/components/SessionList.tsx, frontend/src/components/Stopwatch.tsx, frontend/src/pages/HomePage.tsx, prd.md, progress.md
+- **Verification:** from `frontend/` (python3 subprocess with `cwd=`): `npx vitest run` 255 passed (12 files); `npx tsc --noEmit` clean; `npm run build` succeeded.
+- **Gotchas:**
+  - Month open/closed state can't be a plain "open set" because the newest group must default open and change identity as new months appear — used a `toggledMonths: Set<string>` of keys the user has explicitly clicked, and computed `isOpen = forceOpenMonths || (toggled.has(key) ? !isNewest : isNewest)` so a toggle always flips whatever the default was for that key, regardless of which key is currently newest.
+  - `forceOpenMonths` is `searchQuery.trim() !== '' || dateFrom !== '' || dateTo !== ''` — since `monthGroups` is derived from the already-filtered `filteredSessions`, every rendered group already has a match, so forcing them all open needs no extra matching logic (same reasoning B73.impl's mobile version used).
+  - The existing `filteredSessions.length === 0` / `sessions.length === 0` empty-state branches were left as-is; no test exercises an empty section's message text, so no pinned behavior to match there.

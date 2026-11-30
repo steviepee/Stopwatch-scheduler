@@ -727,10 +727,10 @@ U18 (deploy, APK rebuild, check).
   - [x] Test: Pomodoro picker filter and Show all, and the no-history case
 
 ### B75.impl — Web: Recordings sections, month groups, Pomodoro picker
-- **Status:** PENDING
+- **Status:** DONE
 - **Description:** Implement to the contract.
 - **Acceptance Criteria:**
-  - [ ] All B75.tests pass; web suite, tsc, and build pass
+  - [x] All B75.tests pass; web suite, tsc, and build pass
 
 ### B76.tests — Web: Coach tab, End conversation
 - **Status:** PENDING

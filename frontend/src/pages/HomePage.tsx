@@ -248,6 +248,7 @@ export default function HomePage({ onSignOut }: HomePageProps) {
         <div className="grid lg:grid-cols-2 gap-6 mb-8">
           <Stopwatch
             tasks={tasks}
+            sessions={sessions}
             onSaveTime={handleSaveTime}
             onSaveSession={handleSaveSession}
             onModalChange={setIsSaveModalOpen}
