@@ -93,6 +93,36 @@ const READING_SESSION = session({ id: 1, name: 'Reading', duration: 900, task_id
 const GYM_SESSION = session({ id: 2, name: 'Gym', duration: 1800, task_id: 7, created_at: '2026-01-03T10:00:00.000Z' });
 const BREAK_SESSION = session({ id: 3, name: 'Quick Break', duration: 300, created_at: '2026-01-02T10:00:00.000Z' });
 
+// B51 (D81) fixtures: a Recording with `pomodoro_work_intervals` set. Also used by the B73
+// section split (D133) — these now live under the Pomodoro section, not Recordings.
+const POMODORO_SESSION = session({
+  id: 4,
+  name: 'Gym',
+  duration: 6000,
+  task_id: 7,
+  created_at: '2026-01-04T10:00:00.000Z',
+  pomodoro_work_intervals: 4,
+  pomodoro_breaks: 3,
+  pomodoro_break_seconds: 900,
+});
+
+const ONE_INTERVAL_SESSION = session({
+  id: 5,
+  name: 'Reading',
+  duration: 1500,
+  task_id: 8,
+  created_at: '2026-01-05T10:00:00.000Z',
+  pomodoro_work_intervals: 1,
+  pomodoro_breaks: 0,
+  pomodoro_break_seconds: 0,
+});
+
+// B73 (D133, D135) fixtures: two Recordings in February 2026 local time, one in January 2026,
+// so the month groups split 2-and-1 with February (newest) open by default and January collapsed.
+const FEB_SESSION_1 = session({ id: 11, name: 'February Swim', duration: 600, created_at: '2026-02-05T10:00:00.000Z' });
+const FEB_SESSION_2 = session({ id: 12, name: 'February Walk', duration: 900, created_at: '2026-02-20T10:00:00.000Z' });
+const JAN_SESSION = session({ id: 10, name: 'January Run', duration: 1200, created_at: '2026-01-15T10:00:00.000Z' });
+
 function client() {
   return new QueryClient({ defaultOptions: { queries: { retry: false } } });
 }
@@ -662,47 +692,95 @@ describe('recording actions (B37, D78)', () => {
 // B51 (D81): a Recording with `pomodoro_work_intervals` shows `session-pomodoro-<id>` under its
 // name: `Pomodoro · N × avg Xm work · avg break Ym`, X = duration / N and Y = break seconds /
 // breaks, both in whole minutes (rounded). ` · avg break Ym` is omitted when `pomodoro_breaks`
-// is 0. A plain Recording has no such line.
+// is 0. A plain Recording has no such line. Since B73 (D133) these Recordings live under the
+// Pomodoro section, so each test switches to it first.
 describe('recordings Pomodoro summary', () => {
-  const POMODORO_SESSION = session({
-    id: 4,
-    name: 'Gym',
-    duration: 6000,
-    task_id: 7,
-    created_at: '2026-01-04T10:00:00.000Z',
-    pomodoro_work_intervals: 4,
-    pomodoro_breaks: 3,
-    pomodoro_break_seconds: 900,
-  });
-
-  const ONE_INTERVAL_SESSION = session({
-    id: 5,
-    name: 'Reading',
-    duration: 1500,
-    task_id: 8,
-    created_at: '2026-01-05T10:00:00.000Z',
-    pomodoro_work_intervals: 1,
-    pomodoro_breaks: 0,
-    pomodoro_break_seconds: 0,
-  });
-
   it('shows the summary line on a Pomodoro Recording and none on a plain one', async () => {
     mockedGetAll.mockResolvedValue([POMODORO_SESSION, BREAK_SESSION]);
     await renderScreen();
 
+    await fireEvent.press(await screen.findByTestId('section-pomodoro'));
     await screen.findByTestId('session-row-4');
     expect(screen.getByTestId('session-pomodoro-4')).toHaveTextContent(
       'Pomodoro · 4 × avg 25m work · avg break 5m'
     );
-    expect(screen.queryByTestId('session-pomodoro-3')).toBeNull();
+    expect(screen.queryByTestId('session-row-3')).toBeNull();
   });
 
   it('omits the average break when there were no breaks', async () => {
     mockedGetAll.mockResolvedValue([ONE_INTERVAL_SESSION]);
     await renderScreen();
 
+    await fireEvent.press(await screen.findByTestId('section-pomodoro'));
     await screen.findByTestId('session-row-5');
     expect(screen.getByTestId('session-pomodoro-5')).toHaveTextContent('Pomodoro · 1 × avg 25m work');
     expect(screen.getByTestId('session-pomodoro-5')).not.toHaveTextContent(/avg break/);
+  });
+});
+
+// B73 (D133, D135): a two-way switch (`section-recordings` / `section-pomodoro`, default
+// Recordings, selected one carrying `accessibilityState.selected: true`) splits the list by
+// whether `pomodoro_work_intervals` is set; the visible list groups by local month of
+// `created_at`, newest first, each group a header `month-<YYYY-MM>` reading
+// `<Month YYYY> · <count>`; the newest group starts open, older ones closed until their header
+// is pressed; search or a date filter forces open every group with a match.
+describe('recordings sections and month groups (B73)', () => {
+  it('default section hides Pomodoro Recordings; the Pomodoro section shows only them', async () => {
+    mockedGetAll.mockResolvedValue([BREAK_SESSION, POMODORO_SESSION]);
+    await renderScreen();
+
+    await screen.findByTestId('session-row-3');
+    expect(screen.getByTestId('section-recordings').props.accessibilityState?.selected).toBe(true);
+    expect(screen.getByTestId('section-pomodoro').props.accessibilityState?.selected).toBe(false);
+    expect(screen.queryByTestId('session-row-4')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('section-pomodoro'));
+
+    expect(screen.getByTestId('section-pomodoro').props.accessibilityState?.selected).toBe(true);
+    expect(screen.getByTestId('section-recordings').props.accessibilityState?.selected).toBe(false);
+    await screen.findByTestId('session-row-4');
+    expect(screen.queryByTestId('session-row-3')).toBeNull();
+  });
+
+  it('months group newest first with counts; only the newest is open; a header press toggles', async () => {
+    mockedGetAll.mockResolvedValue([JAN_SESSION, FEB_SESSION_1, FEB_SESSION_2]);
+    await renderScreen();
+
+    await screen.findByTestId('session-row-11');
+    const headers = screen.getAllByTestId(/^month-\d{4}-\d{2}$/);
+    expect(headers.map((h) => h.props.testID)).toEqual(['month-2026-02', 'month-2026-01']);
+    expect(screen.getByTestId('month-2026-02')).toHaveTextContent('February 2026 · 2');
+    expect(screen.getByTestId('month-2026-01')).toHaveTextContent('January 2026 · 1');
+
+    expect(screen.getByTestId('session-row-12')).toBeTruthy();
+    expect(screen.queryByTestId('session-row-10')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('month-2026-01'));
+    expect(screen.getByTestId('session-row-10')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('month-2026-02'));
+    expect(screen.queryByTestId('session-row-11')).toBeNull();
+    expect(screen.queryByTestId('session-row-12')).toBeNull();
+  });
+
+  it('a search opens every group with a match and searches only the chosen section', async () => {
+    mockedGetAll.mockResolvedValue([JAN_SESSION, FEB_SESSION_1, FEB_SESSION_2, POMODORO_SESSION]);
+    await renderScreen();
+
+    await screen.findByTestId('session-row-11');
+    expect(screen.queryByTestId('session-row-10')).toBeNull();
+
+    await fireEvent.changeText(screen.getByTestId('input-search'), 'january');
+
+    await screen.findByTestId('session-row-10');
+    expect(screen.queryByTestId('session-row-11')).toBeNull();
+    expect(screen.queryByTestId('session-row-12')).toBeNull();
+
+    // "Gym" (POMODORO_SESSION's name) exists but is in the Pomodoro section, not this one.
+    await fireEvent.changeText(screen.getByTestId('input-search'), 'gym');
+    expect(screen.queryByTestId('session-row-4')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('section-pomodoro'));
+    await screen.findByTestId('session-row-4');
   });
 });

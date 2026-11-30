@@ -660,7 +660,7 @@ U18 (deploy, APK rebuild, check).
   - [x] All B72.tests pass; mobile suite, tsc, and export pass
 
 ### B73.tests — Mobile: Recordings sections and month groups
-- **Status:** PENDING
+- **Status:** DONE
 - **Description:** D133, D135. `(tabs)/recordings.tsx`.
 - **Contract:**
   - A two-way switch at the top: `testID="section-recordings"` and `testID="section-pomodoro"`,
@@ -672,9 +672,9 @@ U18 (deploy, APK rebuild, check).
     every group with a match is open.
   - Search, date filters, the actions sheet and Add manually work as before inside the chosen section.
 - **Acceptance Criteria:**
-  - [ ] Test: default section hides Pomodoro Recordings; the Pomodoro section shows only them
-  - [ ] Test: months group newest first with counts; only the newest is open; a header press toggles
-  - [ ] Test: a search opens every group with a match and searches only the chosen section
+  - [x] Test: default section hides Pomodoro Recordings; the Pomodoro section shows only them
+  - [x] Test: months group newest first with counts; only the newest is open; a header press toggles
+  - [x] Test: a search opens every group with a match and searches only the chosen section
 
 ### B73.impl — Mobile: Recordings sections and month groups
 - **Status:** PENDING
