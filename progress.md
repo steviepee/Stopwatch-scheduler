@@ -2442,3 +2442,14 @@ Each iteration appends its results here so the next session knows what worked, w
 - **Files changed:** mobile/src/app/(tabs)/recordings.tsx, prd.md, progress.md
 - **Verification:** from `mobile/`, all in the foreground per the note above: `npx jest --ci --forceExit src/__tests__/RecordingsScreen.test.tsx` 34/34 passed (including the 3 B73 cases); `npx jest --ci --forceExit` full suite 418/418 passed, 22 suites; `npx tsc --noEmit` clean; `npx expo export --platform android` succeeded.
 - **Gotchas:** None beyond what B73.tests already logged. The implementation left by the interrupted prior session needed no changes — confirmed by reading it against the contract before running tests, not just trusting the diff was there.
+
+## B74.tests. Mobile: Coach tab
+- **Date:** 2026-11-29
+- **Status:** DONE
+- **Summary:** Added `mobile/src/__tests__/PlanScreen.test.tsx` (3 tests) for a not-yet-built `(tabs)/plan.tsx` Coach tab: the date chooser (default tomorrow, `btn-plan-prev`/`btn-plan-next`, prev disabled at today), `btn-plan-coach` pushing `/coach/<YYYY-MM-DD>` for the shown date, the offline-disabled state reusing B65's exact message, and a source-read check that `(tabs)/_layout.tsx`'s last `Tabs.Screen` is `name="plan"` titled `Coach`. The header comment pins the two testIDs the PRD leaves open (`plan-day-label`, and reuse of `btn-plan-coach`/`coach-offline` from the calendar screen).
+- **Files changed:** mobile/src/__tests__/PlanScreen.test.tsx, prd.md, progress.md
+- **Verification:** from `mobile/`, all in the foreground: `npx jest --ci --forceExit src/__tests__/PlanScreen.test.tsx` 3 failed, 0 passed — the right reason: `Cannot find module '../app/(tabs)/plan'` (x2) and the layout test finding `calendar` as the last screen instead of `plan`. `npx jest --ci --forceExit` full suite: 1 failed, 22 passed suites; 3 failed, 418 passed tests — only the 3 new ones fail, nothing else regressed. `npx tsc --noEmit` clean (the dynamic `require` keeps the missing route out of the type-check, same trick B65.tests used for `coach/[date]`). `npx expo export --platform android` succeeded.
+- **Gotchas:**
+  - `(tabs)/plan.tsx` must stay separate from the existing `coach/[date].tsx` route (B65) — the PRD's own naming note (not `coach.tsx`) is there so Metro's router doesn't see two conflicting `coach` segments.
+  - The layout test parses `_layout.tsx`'s source with a regex over `<Tabs.Screen ... />` blocks rather than importing the module, so it doesn't need an `expo-router/js-tabs` mock; it only works because every existing `Tabs.Screen` in that file is self-closing with no children, which B74.impl should preserve for the new one too.
+  - No `QueryClientProvider` wrapper needed for this screen's tests — `btn-plan-coach`/`btn-plan-prev`/`btn-plan-next` need nothing beyond `router.push` and `onlineManager`, no `useQuery`.

@@ -683,7 +683,7 @@ U18 (deploy, APK rebuild, check).
   - [x] All B73.tests pass; mobile suite, tsc, and export pass
 
 ### B74.tests — Mobile: Coach tab
-- **Status:** PENDING
+- **Status:** DONE
 - **Description:** D137. New tab file `(tabs)/plan.tsx` (not `coach.tsx`, to stay clear of the
   `coach/[date]` route), `Tabs.Screen name="plan"`, title `Coach`, last in the bar.
 - **Contract:**
@@ -693,9 +693,9 @@ U18 (deploy, APK rebuild, check).
   - Offline: `btn-plan-coach` disabled with B65's offline message.
   - The calendar's Plan with Coach is unchanged.
 - **Acceptance Criteria:**
-  - [ ] Test: defaults to tomorrow; prev stops at today; Plan with Coach pushes the chosen date's route
-  - [ ] Test: disabled offline with the message
-  - [ ] Test: the tab layout has a `plan` screen titled Coach
+  - [x] Test: defaults to tomorrow; prev stops at today; Plan with Coach pushes the chosen date's route
+  - [x] Test: disabled offline with the message
+  - [x] Test: the tab layout has a `plan` screen titled Coach
 
 ### B74.impl — Mobile: Coach tab
 - **Status:** PENDING
