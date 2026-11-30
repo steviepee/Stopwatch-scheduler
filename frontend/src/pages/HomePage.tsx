@@ -7,12 +7,13 @@ import ScheduleBuilder from '../components/ScheduleBuilder';
 import ScheduleList from '../components/ScheduleList';
 import OptionsPage from '../components/OptionsPage';
 import { CalendarView } from '../components/calendar';
+import { CoachPanel } from '../components/CoachPanel';
 import TaskDetailModal from '../components/TaskDetailModal';
 import { Task, StopwatchSession, StopwatchSessionCreate, Schedule, UserOptions, DEFAULT_USER_OPTIONS } from '../types';
 import { taskAPI, timeLogAPI, sessionAPI, scheduleAPI } from '../services/api';
-import { dateKey } from '../utils/calendarUtils';
+import { dateKey, nextDay } from '../utils/calendarUtils';
 
-type ActiveTab = 'calendar' | 'schedule' | 'recordings' | 'activities' | 'options';
+type ActiveTab = 'calendar' | 'schedule' | 'recordings' | 'activities' | 'coach' | 'options';
 
 function loadOptions(): UserOptions {
   try {
@@ -40,6 +41,19 @@ export default function HomePage({ onSignOut }: HomePageProps) {
   const [options, setOptions] = useState<UserOptions>(loadOptions);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [applyResult, setApplyResult] = useState<{ ok: boolean; date: string } | null>(null);
+  const [planDate, setPlanDate] = useState(() => dateKey(nextDay(new Date())));
+  const [coachDate, setCoachDate] = useState<string | null>(null);
+  const [online, setOnline] = useState(navigator.onLine);
+
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
 
   // Derive schedules vs regimens
   const savedSchedules = useMemo(() => schedules.filter(s => !s.is_regimen), [schedules]);
@@ -222,6 +236,7 @@ export default function HomePage({ onSignOut }: HomePageProps) {
     { key: 'schedule', label: 'Schedule' },
     { key: 'recordings', label: `Recordings (${sessions.length})` },
     { key: 'activities', label: `Activities (${tasks.length})` },
+    { key: 'coach', label: 'Coach' },
     { key: 'options', label: 'Options' },
   ];
 
@@ -324,6 +339,45 @@ export default function HomePage({ onSignOut }: HomePageProps) {
                 onDeleteTask={handleDeleteTask}
                 onSelectTask={handleSelectTask}
               />
+            )}
+
+            {activeTab === 'coach' && (
+              coachDate ? (
+                <CoachPanel
+                  date={coachDate}
+                  tasks={tasks}
+                  onClose={() => setCoachDate(null)}
+                  onAccepted={() => {}}
+                />
+              ) : (
+                <div className="glass-card rounded-xl p-6 space-y-4">
+                  <div>
+                    <label className="block text-white/80 mb-2" htmlFor="plan-date">Date</label>
+                    <input
+                      id="plan-date"
+                      data-testid="plan-date"
+                      type="date"
+                      className="glass-input"
+                      min={dateKey(new Date())}
+                      value={planDate}
+                      onChange={(e) => setPlanDate(e.target.value)}
+                    />
+                  </div>
+                  <button
+                    className="glass-button-primary"
+                    data-testid="btn-plan-coach"
+                    disabled={!online}
+                    onClick={() => setCoachDate(planDate)}
+                  >
+                    Plan with Coach
+                  </button>
+                  {!online && (
+                    <div className="coach-muted" data-testid="coach-offline">
+                      You're offline — the Coach needs a connection.
+                    </div>
+                  )}
+                </div>
+              )
             )}
 
             {activeTab === 'options' && (

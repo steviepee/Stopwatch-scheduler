@@ -747,11 +747,11 @@ U18 (deploy, APK rebuild, check).
   - [x] Test: End conversation confirms first; declining calls nothing
 
 ### B76.impl — Web: Coach tab, End conversation
-- **Status:** PENDING
+- **Status:** DONE
 - **Description:** Implement to the contract. Update CoachPanel.test.tsx's Reject expectations
   only where B76.tests requires.
 - **Acceptance Criteria:**
-  - [ ] All B76.tests pass; web suite, tsc, and build pass
+  - [x] All B76.tests pass; web suite, tsc, and build pass
 
 ### B77.tests — Mobile: landscape
 - **Status:** PENDING

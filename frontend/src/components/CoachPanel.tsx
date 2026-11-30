@@ -94,11 +94,13 @@ export function CoachPanel({ date, tasks, onClose, onAccepted }: CoachPanelProps
       onAccepted();
     });
 
-  const reject = () =>
+  const reject = () => {
+    if (!window.confirm("End this conversation? The plan won't be added.")) return;
     run(async () => {
       await coachAPI.reject(conversation!.id);
       onClose();
     });
+  };
 
   const startOver = () => {
     if (!window.confirm('Start over? This conversation ends and a new one starts for this date.')) return;
@@ -270,7 +272,7 @@ export function CoachPanel({ date, tasks, onClose, onAccepted }: CoachPanelProps
                   Accept
                 </button>
                 <button className="glass-button" data-testid="btn-reject" disabled={busy} onClick={reject}>
-                  Reject
+                  End conversation
                 </button>
               </div>
             )}
