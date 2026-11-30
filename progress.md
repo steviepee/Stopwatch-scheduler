@@ -2397,3 +2397,15 @@ Each iteration appends its results here so the next session knows what worked, w
 - **Files changed:** mobile/src/app/coach/[date].tsx, prd.md, progress.md
 - **Verification:** from `mobile/`: `npx jest --ci --forceExit` 407 passed (22 suites, all 17 CoachScreen tests including the 5 new B71 ones); `npx tsc --noEmit` clean; `npx expo export --platform android` succeeded.
 - **Gotchas:** None beyond what B71.tests already logged.
+
+## B72.tests. Mobile: chosen Activity highlight, Pomodoro picker
+- **Date:** 2026-11-29
+- **Status:** DONE
+- **Summary:** Added 8 tests to `StopwatchScreen.test.tsx`: the Save Recording sheet's `activity-none` / `activity-<id>` / `activity-new` rows each get `accessibilityState.selected` and a `selected-activity-line` text (`Activity: <name>`, `Activity: none`, `Activity: <typed name> (new)`); the Pomodoro picker reads `sessionAPI.getAll()` and shows only Activities with a session whose `pomodoro_work_intervals` is non-null, with a `pomodoro-show-all` toggle to reveal the rest (hidden entirely with no qualifying session). The header comment pins the testIDs, the `['sessions']` query, and the line's three text forms.
+- **Files changed:** mobile/src/__tests__/StopwatchScreen.test.tsx, prd.md, progress.md
+- **Verification:** from `mobile/`: `npx jest --ci --forceExit` 8 failed, 407 passed; all 8 are the new tests, failing for the right reason (no `activity-<id>` testID or `selected-activity-line` yet; `sessionAPI.getAll` never called since the picker still reads `tasks` directly). `npx tsc --noEmit` clean. `npx expo export --platform android` succeeded.
+- **Gotchas:**
+  - `sessionAPI` had no mock in this file before now; added `sessionAPI: { getAll: jest.fn() }` alongside the existing `taskAPI`/`settingsAPI` mock, with `mockedGetSessions.mockResolvedValue([])` as the `beforeEach` default so the untouched "Pomodoro start" describe block (which still expects every Activity listed, matching the "no Pomodoro history" case) keeps passing unmodified.
+  - `accessibilityState.selected` is read via `screen.getByTestId(id).props.accessibilityState?.selected`; RNTL's `toBeSelected()` matcher exists but reading the raw prop was simpler to assert `false` on the non-selected rows too (a bare `toBeSelected()` only has a "truthy" sense).
+  - The contract's "Attach to Laundry" case is not pinned by a new B72 test; the existing B36 row-selection tests already send `task_id` for that path, and `selected-activity-line` would read `Activity: Laundry` the same as any other chosen task — left to B72.impl to follow the general rule rather than special-casing it in a test.
+  - `pomodoro_work_intervals: null` (not just a session with none set) is what the contract means by "no Pomodoro history" — a session existing for an Activity with that field explicitly null does not qualify it, used in the "hides the toggle" test to make sure the impl checks the field's value, not merely the session's existence.

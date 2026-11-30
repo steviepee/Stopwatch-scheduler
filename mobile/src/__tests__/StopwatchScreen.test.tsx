@@ -8,8 +8,8 @@ import { formatElapsed } from '../timer/format';
 import type { FinishedPomodoro } from '../timer/pomodoro';
 import { usePomodoro, useTimer } from '../timer/store';
 import { useCreateSession } from '../services/mutations';
-import { settingsAPI, taskAPI } from '../services/api';
-import type { Task } from '../types';
+import { sessionAPI, settingsAPI, taskAPI } from '../services/api';
+import type { StopwatchSession, Task } from '../types';
 
 // The screen composes the already-implemented timer store and mutation hook;
 // this suite only specifies the screen's own behaviour, so both are mocked.
@@ -25,6 +25,7 @@ jest.mock('../services/mutations', () => ({
 jest.mock('../services/api', () => ({
   taskAPI: { getAll: jest.fn() },
   settingsAPI: { getPomodoro: jest.fn() },
+  sessionAPI: { getAll: jest.fn() },
 }));
 
 // B64 (D109, D110): the Stopwatch tab reads `start` from `useLocalSearchParams` and clears it
@@ -43,6 +44,7 @@ const mockedUsePomodoro = usePomodoro as jest.Mock;
 const mockedGetPomodoro = settingsAPI.getPomodoro as jest.Mock;
 const mockedUseCreateSession = useCreateSession as jest.Mock;
 const mockedGetAll = taskAPI.getAll as jest.Mock;
+const mockedGetSessions = sessionAPI.getAll as jest.Mock;
 
 const GYM: Task = {
   id: 7,
@@ -182,6 +184,8 @@ beforeEach(() => {
   mockSetParams.mockReset();
   mockedGetAll.mockReset();
   mockedGetAll.mockResolvedValue([GYM]);
+  mockedGetSessions.mockReset();
+  mockedGetSessions.mockResolvedValue([]);
   mockedGetPomodoro.mockReset();
   mockedGetPomodoro.mockResolvedValue(SERVER_POMODORO);
   mockedUseCreateSession.mockReturnValue({ mutate: jest.fn(), isPending: false });
@@ -1018,5 +1022,158 @@ describe('start link (B64, D109, D110)', () => {
 
     const body = await saveAfterPausing(rerender);
     expect(body.task_id).toBeUndefined();
+  });
+});
+
+// B72 (D134, D136): the Save Recording sheet highlights the chosen row, and the Pomodoro
+// picker lists only Activities with Pomodoro history (a "Show all" toggle reveals the rest;
+// no Pomodoro history at all means every Activity shows and the toggle is absent).
+// Contract pinned here (choices the PRD leaves open):
+//   - Each Save Recording row carries `testID="activity-<id>"` (plus the existing
+//     `activity-none` / `activity-new`); the selected one gets
+//     `accessibilityState={{ selected: true }}` and the existing `activityRowSelected` style,
+//     every other row gets `selected: false`.
+//   - `selected-activity-line` sits above Cancel/Save and reads `Activity: <name>` for a chosen
+//     Activity (including an "Attach to" match), `Activity: none` for None or nothing chosen yet,
+//     and `Activity: <typed name> (new)` for + New Activity.
+//   - The Pomodoro picker's Activity list comes from `['sessions']` (`sessionAPI.getAll`), not
+//     `tasks` directly: a task qualifies once some session has `task_id` equal to it and a
+//     non-null `pomodoro_work_intervals`. Default view is the qualifying set only.
+//     `pomodoro-show-all` toggles to every Activity and its label flips to
+//     `Show Pomodoro Activities`; with no qualifying session at all, every Activity shows from
+//     the start and the toggle is not rendered. `pomodoro-activity-new` is unaffected.
+function makeSession(overrides: Partial<StopwatchSession> = {}): StopwatchSession {
+  return {
+    id: 1,
+    name: 'Session',
+    duration: 1500,
+    created_at: '2026-01-01T00:00:00.000Z',
+    updated_at: '2026-01-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+function selectedState(testId: string): boolean | undefined {
+  return screen.getByTestId(testId).props.accessibilityState?.selected;
+}
+
+describe('chosen Activity highlight (B72, D136)', () => {
+  beforeEach(() => {
+    mockedGetAll.mockResolvedValue([GYM, READING]);
+    mockedUseTimer.mockReturnValue(timerMock({ status: 'paused', elapsedMs: 1_000 }));
+  });
+
+  async function openSheet() {
+    await renderScreen();
+    await fireEvent.press(screen.getByTestId('btn-save-open'));
+    await screen.findByTestId(`activity-${GYM.id}`);
+  }
+
+  it('defaults to None selected and the line reads "Activity: none"', async () => {
+    await openSheet();
+
+    expect(selectedState('activity-none')).toBe(true);
+    expect(selectedState(`activity-${GYM.id}`)).toBe(false);
+    expect(selectedState(`activity-${READING.id}`)).toBe(false);
+    expect(screen.getByTestId('selected-activity-line')).toHaveTextContent('Activity: none');
+  });
+
+  it('tapping an Activity selects only that row and updates the line', async () => {
+    await openSheet();
+
+    await fireEvent.press(screen.getByTestId(`activity-${READING.id}`));
+
+    expect(selectedState(`activity-${READING.id}`)).toBe(true);
+    expect(selectedState('activity-none')).toBe(false);
+    expect(selectedState(`activity-${GYM.id}`)).toBe(false);
+    expect(screen.getByTestId('selected-activity-line')).toHaveTextContent(`Activity: ${READING.name}`);
+  });
+
+  it('tapping None re-selects it and clears the line to "Activity: none"', async () => {
+    await openSheet();
+    await fireEvent.press(screen.getByTestId(`activity-${GYM.id}`));
+    await fireEvent.press(screen.getByTestId('activity-none'));
+
+    expect(selectedState('activity-none')).toBe(true);
+    expect(selectedState(`activity-${GYM.id}`)).toBe(false);
+    expect(screen.getByTestId('selected-activity-line')).toHaveTextContent('Activity: none');
+  });
+
+  it('+ New Activity selects that row and the line shows the typed name as new', async () => {
+    await openSheet();
+
+    await fireEvent.changeText(screen.getByTestId('input-name'), 'Laundry');
+    await fireEvent.press(await screen.findByTestId('activity-new'));
+
+    expect(selectedState('activity-new')).toBe(true);
+    expect(selectedState('activity-none')).toBe(false);
+    expect(screen.getByTestId('selected-activity-line')).toHaveTextContent('Activity: Laundry (new)');
+  });
+
+  it('saving after tapping a row by testID still sends that task_id', async () => {
+    const mutate = jest.fn();
+    mockedUseCreateSession.mockReturnValue({ mutate, isPending: false });
+    await openSheet();
+
+    await fireEvent.press(screen.getByTestId(`activity-${GYM.id}`));
+    await fireEvent.press(screen.getByTestId('btn-save-confirm'));
+
+    expect(mutate).toHaveBeenCalledTimes(1);
+    expect(mutate.mock.calls[0][0]).toMatchObject({ task_id: GYM.id });
+  });
+});
+
+describe('Pomodoro picker filtered to Pomodoro Activities (B72, D134)', () => {
+  beforeEach(() => {
+    mockedGetAll.mockResolvedValue([GYM, READING, LAUNDRY]);
+    mockedUseTimer.mockReturnValue(timerMock({ status: 'idle' }));
+  });
+
+  async function openPicker() {
+    await renderScreen();
+    await fireEvent.press(screen.getByTestId('mode-pomodoro'));
+    await fireEvent.press(screen.getByTestId('btn-start'));
+    await screen.findByTestId('pomodoro-picker');
+    await waitFor(() => expect(mockedGetSessions).toHaveBeenCalled());
+  }
+
+  it('lists only Activities with a Pomodoro session, with a Show all toggle', async () => {
+    mockedGetSessions.mockResolvedValue([
+      makeSession({ id: 1, task_id: GYM.id, pomodoro_work_intervals: 2 }),
+      makeSession({ id: 2, task_id: READING.id, pomodoro_work_intervals: null }),
+    ]);
+    await openPicker();
+
+    await screen.findByTestId(`pomodoro-activity-${GYM.id}`);
+    expect(screen.queryByTestId(`pomodoro-activity-${READING.id}`)).toBeNull();
+    expect(screen.queryByTestId(`pomodoro-activity-${LAUNDRY.id}`)).toBeNull();
+    expect(screen.getByTestId('pomodoro-activity-new')).toBeTruthy();
+    expect(screen.getByTestId('pomodoro-show-all')).toHaveTextContent('Show all Activities');
+  });
+
+  it('Show all reveals every Activity and flips its own label', async () => {
+    mockedGetSessions.mockResolvedValue([
+      makeSession({ id: 1, task_id: GYM.id, pomodoro_work_intervals: 4 }),
+    ]);
+    await openPicker();
+    await screen.findByTestId(`pomodoro-activity-${GYM.id}`);
+
+    await fireEvent.press(screen.getByTestId('pomodoro-show-all'));
+
+    expect(screen.getByTestId(`pomodoro-activity-${READING.id}`)).toBeTruthy();
+    expect(screen.getByTestId(`pomodoro-activity-${LAUNDRY.id}`)).toBeTruthy();
+    expect(screen.getByTestId('pomodoro-show-all')).toHaveTextContent('Show Pomodoro Activities');
+  });
+
+  it('with no Pomodoro history lists every Activity and hides the toggle', async () => {
+    mockedGetSessions.mockResolvedValue([
+      makeSession({ id: 1, task_id: GYM.id, pomodoro_work_intervals: null }),
+    ]);
+    await openPicker();
+
+    await screen.findByTestId(`pomodoro-activity-${GYM.id}`);
+    expect(screen.getByTestId(`pomodoro-activity-${READING.id}`)).toBeTruthy();
+    expect(screen.getByTestId(`pomodoro-activity-${LAUNDRY.id}`)).toBeTruthy();
+    expect(screen.queryByTestId('pomodoro-show-all')).toBeNull();
   });
 });

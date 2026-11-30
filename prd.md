@@ -635,7 +635,7 @@ U18 (deploy, APK rebuild, check).
   - [x] All B71.tests pass; mobile suite, tsc, and export pass
 
 ### B72.tests — Mobile: chosen Activity highlight, Pomodoro picker
-- **Status:** PENDING
+- **Status:** DONE
 - **Description:** D134, D136. Stopwatch tab `(tabs)/index.tsx`.
 - **Contract:**
   - **Save Recording sheet:** each Activity row gets `testID="activity-<id>"`. The selected row
@@ -649,9 +649,9 @@ U18 (deploy, APK rebuild, check).
     With no Pomodoro sessions, it lists every Activity and hides the toggle. `pomodoro-activity-new`
     is always there.
 - **Acceptance Criteria:**
-  - [ ] Test: tapping an Activity marks only that row selected and updates the Activity line; None and New do too
-  - [ ] Test: saving after a tap still sends that `task_id`
-  - [ ] Test: Pomodoro picker lists only Pomodoro Activities; Show all lists every one; no Pomodoro history lists all with no toggle
+  - [x] Test: tapping an Activity marks only that row selected and updates the Activity line; None and New do too
+  - [x] Test: saving after a tap still sends that `task_id`
+  - [x] Test: Pomodoro picker lists only Pomodoro Activities; Show all lists every one; no Pomodoro history lists all with no toggle
 
 ### B72.impl — Mobile: chosen Activity highlight, Pomodoro picker
 - **Status:** PENDING
