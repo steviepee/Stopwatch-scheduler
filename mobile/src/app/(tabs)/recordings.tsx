@@ -15,6 +15,16 @@ function dayOf(iso: string): string {
   return iso.slice(0, 10);
 }
 
+function monthKey(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function monthLabel(key: string): string {
+  const [year, month] = key.split('-').map(Number);
+  return new Date(year, month - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+}
+
 function pomodoroSummary(session: StopwatchSession): string {
   const intervals = session.pomodoro_work_intervals ?? 0;
   const breaks = session.pomodoro_breaks ?? 0;
@@ -283,6 +293,8 @@ export default function RecordingsScreen() {
   const [manualOpen, setManualOpen] = useState(false);
   const [actionsFor, setActionsFor] = useState<StopwatchSession | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [section, setSection] = useState<'recordings' | 'pomodoro'>('recordings');
+  const [monthOverrides, setMonthOverrides] = useState<Record<string, boolean>>({});
 
   const deleteSession = useMutation({
     mutationFn: (id: number) => sessionAPI.delete(id),
@@ -351,6 +363,9 @@ export default function RecordingsScreen() {
 
     return (sessions ?? [])
       .filter((session) => {
+        const isPomodoro = Boolean(session.pomodoro_work_intervals);
+        if (section === 'pomodoro' && !isPomodoro) return false;
+        if (section === 'recordings' && isPomodoro) return false;
         const day = dayOf(session.created_at);
         if (fromDay && day < fromDay) return false;
         if (toDay && day > toDay) return false;
@@ -358,7 +373,29 @@ export default function RecordingsScreen() {
         return true;
       })
       .sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
-  }, [sessions, dateFrom, dateTo, search]);
+  }, [sessions, dateFrom, dateTo, search, section]);
+
+  const monthGroups = useMemo(() => {
+    const map = new Map<string, StopwatchSession[]>();
+    for (const session of visibleSessions) {
+      const key = monthKey(session.created_at);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key)!.push(session);
+    }
+    return Array.from(map.entries())
+      .map(([key, items]) => ({ key, items }))
+      .sort((a, b) => (a.key < b.key ? 1 : -1));
+  }, [visibleSessions]);
+
+  const forceOpenMonths = Boolean(search.trim()) || dateFrom !== null || dateTo !== null;
+  const newestMonthKey = monthGroups[0]?.key;
+
+  const isMonthOpen = (key: string) =>
+    forceOpenMonths || (key in monthOverrides ? monthOverrides[key] : key === newestMonthKey);
+
+  const toggleMonth = (key: string) => {
+    setMonthOverrides((prev) => ({ ...prev, [key]: !isMonthOpen(key) }));
+  };
 
   if (manualOpen) {
     return <ManualForm tasks={tasks ?? []} onClose={() => setManualOpen(false)} />;
@@ -373,6 +410,25 @@ export default function RecordingsScreen() {
         onPress={() => setManualOpen(true)}>
         <Text style={styles.buttonLabel}>Add manually</Text>
       </Pressable>
+
+      <View style={styles.sectionTabs}>
+        <Pressable
+          testID="section-recordings"
+          accessibilityRole="button"
+          accessibilityState={{ selected: section === 'recordings' }}
+          style={[styles.sectionTab, section === 'recordings' && styles.sectionTabSelected]}
+          onPress={() => setSection('recordings')}>
+          <Text style={styles.buttonLabel}>Recordings</Text>
+        </Pressable>
+        <Pressable
+          testID="section-pomodoro"
+          accessibilityRole="button"
+          accessibilityState={{ selected: section === 'pomodoro' }}
+          style={[styles.sectionTab, section === 'pomodoro' && styles.sectionTabSelected]}
+          onPress={() => setSection('pomodoro')}>
+          <Text style={styles.buttonLabel}>Pomodoro</Text>
+        </Pressable>
+      </View>
 
       <TextInput
         testID="input-search"
@@ -418,41 +474,55 @@ export default function RecordingsScreen() {
           </GlassView>
         ))}
 
-        {visibleSessions.map((session) => (
-          <Pressable
-            key={session.id}
-            testID={`session-row-${session.id}`}
-            accessibilityRole="button"
-            style={styles.row}
-            onPress={() => setActionsFor(session)}
-            onLongPress={() =>
-              Alert.alert('Delete Recording', `Delete "${session.name}"? This cannot be undone.`, [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Delete', style: 'destructive', onPress: () => deleteSession.mutate(session.id) },
-              ])
-            }>
-            <View>
-              <Text testID={`session-name-${session.id}`} style={styles.rowName}>
-                {session.name}
+        {monthGroups.map((group) => (
+          <View key={group.key}>
+            <Pressable
+              testID={`month-${group.key}`}
+              accessibilityRole="button"
+              style={styles.monthHeader}
+              onPress={() => toggleMonth(group.key)}>
+              <Text style={styles.monthHeaderText}>
+                {monthLabel(group.key)} · {group.items.length}
               </Text>
-              {session.pomodoro_work_intervals ? (
-                <Text testID={`session-pomodoro-${session.id}`} style={styles.rowMetaText}>
-                  {pomodoroSummary(session)}
-                </Text>
-              ) : null}
-              <Text testID={`session-date-${session.id}`} style={styles.rowMetaText}>
-                {dayOf(session.created_at)}
-              </Text>
-            </View>
-            <View style={styles.rowMeta}>
-              <Text testID={`session-duration-${session.id}`} style={styles.rowMetaText}>
-                {formatElapsed(session.duration * 1000)}
-              </Text>
-              <Text testID={`session-activity-${session.id}`} style={styles.rowMetaText}>
-                {session.task_id ? (taskNames.get(session.task_id) ?? '—') : '—'}
-              </Text>
-            </View>
-          </Pressable>
+            </Pressable>
+            {isMonthOpen(group.key) &&
+              group.items.map((session) => (
+                <Pressable
+                  key={session.id}
+                  testID={`session-row-${session.id}`}
+                  accessibilityRole="button"
+                  style={styles.row}
+                  onPress={() => setActionsFor(session)}
+                  onLongPress={() =>
+                    Alert.alert('Delete Recording', `Delete "${session.name}"? This cannot be undone.`, [
+                      { text: 'Cancel', style: 'cancel' },
+                      { text: 'Delete', style: 'destructive', onPress: () => deleteSession.mutate(session.id) },
+                    ])
+                  }>
+                  <View>
+                    <Text testID={`session-name-${session.id}`} style={styles.rowName}>
+                      {session.name}
+                    </Text>
+                    {session.pomodoro_work_intervals ? (
+                      <Text testID={`session-pomodoro-${session.id}`} style={styles.rowMetaText}>
+                        {pomodoroSummary(session)}
+                      </Text>
+                    ) : null}
+                    <Text testID={`session-date-${session.id}`} style={styles.rowMetaText}>
+                      {dayOf(session.created_at)}
+                    </Text>
+                  </View>
+                  <View style={styles.rowMeta}>
+                    <Text testID={`session-duration-${session.id}`} style={styles.rowMetaText}>
+                      {formatElapsed(session.duration * 1000)}
+                    </Text>
+                    <Text testID={`session-activity-${session.id}`} style={styles.rowMetaText}>
+                      {session.task_id ? (taskNames.get(session.task_id) ?? '—') : '—'}
+                    </Text>
+                  </View>
+                </Pressable>
+              ))}
+          </View>
         ))}
       </ScrollView>
 
@@ -541,6 +611,31 @@ const styles = StyleSheet.create({
   dateRange: {
     flexDirection: 'row',
     gap: spacing.md,
+  },
+  sectionTabs: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  sectionTab: {
+    flex: 1,
+    minHeight: touchTarget,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.glassBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectionTabSelected: {
+    backgroundColor: colors.primary,
+  },
+  monthHeader: {
+    minHeight: touchTarget,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+  },
+  monthHeaderText: {
+    ...typography.label,
+    color: colors.textMuted,
   },
   dateField: {
     flex: 1,

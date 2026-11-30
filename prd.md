@@ -677,10 +677,10 @@ U18 (deploy, APK rebuild, check).
   - [x] Test: a search opens every group with a match and searches only the chosen section
 
 ### B73.impl — Mobile: Recordings sections and month groups
-- **Status:** PENDING
+- **Status:** DONE
 - **Description:** Implement to the contract.
 - **Acceptance Criteria:**
-  - [ ] All B73.tests pass; mobile suite, tsc, and export pass
+  - [x] All B73.tests pass; mobile suite, tsc, and export pass
 
 ### B74.tests — Mobile: Coach tab
 - **Status:** PENDING
