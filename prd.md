@@ -733,7 +733,7 @@ U18 (deploy, APK rebuild, check).
   - [x] All B75.tests pass; web suite, tsc, and build pass
 
 ### B76.tests — Web: Coach tab, End conversation
-- **Status:** PENDING
+- **Status:** DONE
 - **Description:** D137, D138 on the web.
 - **Contract:**
   - `HomePage` tabs gain `{ key: 'coach', label: 'Coach' }` before Options. It shows a date
@@ -743,8 +743,8 @@ U18 (deploy, APK rebuild, check).
   - In `CoachPanel`, `btn-reject` reads **End conversation** and asks with
     `window.confirm("End this conversation? The plan won't be added.")` before rejecting.
 - **Acceptance Criteria:**
-  - [ ] Test: Coach tab defaults to tomorrow and opens the panel for the chosen date
-  - [ ] Test: End conversation confirms first; declining calls nothing
+  - [x] Test: Coach tab defaults to tomorrow and opens the panel for the chosen date
+  - [x] Test: End conversation confirms first; declining calls nothing
 
 ### B76.impl — Web: Coach tab, End conversation
 - **Status:** PENDING

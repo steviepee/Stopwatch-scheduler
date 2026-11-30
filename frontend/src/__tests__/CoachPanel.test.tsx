@@ -50,7 +50,7 @@ import type { Task } from '../types';
 //     Styling by class on the testID'd element (the web has no inline colours to compare):
 //     Proposal items have class `coach-row-proposal`, `on_google` day items `coach-row-google`,
 //     other day items `coach-row-block`; each row has exactly one of the three.
-//   - `btn-accept` ("Accept") and `btn-reject` ("Reject") below the Proposal.
+//   - `btn-accept` ("Accept") and `btn-reject` ("End conversation", B76/D138) below the Proposal.
 //   - `btn-where-from` ("Where this came from") above it; CLICKING shows `where-from-list` with
 //     one `where-from-<i>` per item: the name, the source label (`You said`, `Your history`,
 //     `Coach's guess`, straight apostrophe), the `reason`, and for an item with a `task_id`
@@ -63,7 +63,9 @@ import type { Task } from '../types';
 //     is called again) and the panel shows `coach-accepted` with `btn-coach-push-day`
 //     ("Push day", `scheduleAPI.pushToCalendar(<returned schedule id>)`) and `btn-rate-up` /
 //     `btn-rate-down` (`rate(id, { rating: 'up' | 'down' })`).
-//   - Reject calls `reject(id)` and closes the panel (the web's `router.back()`).
+//   - `btn-reject` ("End conversation") asks first with
+//     `window.confirm("End this conversation? The plan won't be added.")` (B76/D138); only a
+//     true answer calls `reject(id)` and closes the panel (the web's `router.back()`).
 //   - `btn-start-over` ("Start over") asks first with `window.confirm` (any text); only a true
 //     answer calls `startOver(id)`, then the panel shows the returned conversation.
 //   - A failed send shows `coach-error` with the server's `detail` (409:
@@ -386,7 +388,7 @@ describe('the Proposal', () => {
 
     expect(screen.getByTestId('coach-limits')).toHaveTextContent('2 plan changes left, 4 messages left');
     expect(screen.getByTestId('btn-accept')).toHaveTextContent('Accept');
-    expect(screen.getByTestId('btn-reject')).toHaveTextContent('Reject');
+    expect(screen.getByTestId('btn-reject')).toHaveTextContent('End conversation');
   });
 
   it('shows no limits line before the first Proposal', async () => {
@@ -421,12 +423,18 @@ describe('the Proposal', () => {
     expect(screen.getByTestId('btn-rate-down')).toBeInTheDocument();
   });
 
-  it('Reject rejects and closes the panel', async () => {
+  it('End conversation asks first; only a yes rejects and closes the panel (B76, D138)', async () => {
     coach.openConversation.mockResolvedValue(withProposal());
     coach.reject.mockResolvedValue({});
     await openCoach();
     await screen.findByTestId('btn-reject');
 
+    fireEvent.click(screen.getByTestId('btn-reject'));
+    expect(confirmMock).toHaveBeenCalledWith("End this conversation? The plan won't be added.");
+    expect(coach.reject).not.toHaveBeenCalled();
+    expect(screen.getByTestId('coach-panel')).toBeInTheDocument();
+
+    confirmMock.mockReturnValue(true);
     fireEvent.click(screen.getByTestId('btn-reject'));
 
     await waitFor(() => expect(coach.reject).toHaveBeenCalledWith(7));
