@@ -754,7 +754,7 @@ U18 (deploy, APK rebuild, check).
   - [x] All B76.tests pass; web suite, tsc, and build pass
 
 ### B77.tests — Mobile: landscape
-- **Status:** PENDING
+- **Status:** DONE
 - **Description:** D140.
 - **Contract:**
   - `app.json` `expo.orientation` is `"default"`.
@@ -762,8 +762,8 @@ U18 (deploy, APK rebuild, check).
     `ScrollView` (or a list) so nothing is cut off at landscape height; fixed heights tied to
     the portrait window height are replaced by flexible layout.
 - **Acceptance Criteria:**
-  - [ ] Test: app.json orientation is `default`
-  - [ ] Test: with `useWindowDimensions` mocked to 844×390, each listed screen renders its main content inside a scroll container
+  - [x] Test: app.json orientation is `default`
+  - [x] Test: with `useWindowDimensions` mocked to 844×390, each listed screen renders its main content inside a scroll container
 
 ### B77.impl — Mobile: landscape
 - **Status:** PENDING

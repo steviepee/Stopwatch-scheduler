@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
@@ -38,6 +38,18 @@ jest.mock('../services/api', () => ({
   taskAPI: { getAll: jest.fn(), getById: jest.fn(), create: jest.fn(), update: jest.fn(), getStats: jest.fn() },
   timeLogAPI: { getAll: jest.fn() },
 }));
+
+// B77 (D140): landscape. `useWindowDimensions` is mocked via a lazy Proxy over the real
+// `react-native` module (see CoachScreen.test.tsx's B71 note on why not a spread).
+jest.mock('react-native', () => {
+  const RNActual = jest.requireActual('react-native');
+  return new Proxy(RNActual, {
+    get(target, prop, receiver) {
+      if (prop === 'useWindowDimensions') return () => ({ width: 844, height: 390, scale: 2, fontScale: 1 });
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+});
 
 const mockPush = jest.fn();
 let mockSearchParams: { id: string } = { id: '7' };
@@ -405,5 +417,27 @@ describe('intended length (B64, D108)', () => {
     expect(screen.getByTestId('btn-save-intended-length')).toBeDisabled();
     await fireEvent.press(screen.getByTestId('btn-save-intended-length'));
     expect(mockedUpdate).not.toHaveBeenCalled();
+  });
+});
+
+// B77 (D140): landscape. Each screen's whole content sits inside a `screen-scroll` scroll
+// container so nothing is cut off when the window is short.
+describe('landscape (B77, D140)', () => {
+  it('the activities list renders its main content inside a scroll container', async () => {
+    mockedGetAll.mockResolvedValue([GYM]);
+    await renderList();
+
+    await screen.findByText('Gym');
+    expect(within(screen.getByTestId('screen-scroll')).getByTestId('btn-add-activity')).toBeTruthy();
+  });
+
+  it('the Activity screen renders its main content inside a scroll container', async () => {
+    mockedGetById.mockResolvedValue(GYM);
+    mockedGetStats.mockResolvedValue({ average: 1800, median: null, previous: null });
+    mockedLogsGetAll.mockResolvedValue([]);
+    await renderDetail();
+
+    await screen.findByTestId('quadrant-q1');
+    expect(within(screen.getByTestId('screen-scroll')).getByTestId('quadrant-q1')).toBeTruthy();
   });
 });

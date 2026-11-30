@@ -1,5 +1,5 @@
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react-native';
 
 import SettingsScreen from '../app/settings';
 import { createQueryClient } from '../services/queryClient';
@@ -59,6 +59,18 @@ jest.mock('../services/api', () => ({
   ...jest.requireActual('../services/api'),
   settingsAPI: { getPomodoro: jest.fn(), updatePomodoro: jest.fn() },
 }));
+
+// B77 (D140): landscape. `useWindowDimensions` is mocked via a lazy Proxy over the real
+// `react-native` module (see CoachScreen.test.tsx's B71 note on why not a spread).
+jest.mock('react-native', () => {
+  const RNActual = jest.requireActual('react-native');
+  return new Proxy(RNActual, {
+    get(target, prop, receiver) {
+      if (prop === 'useWindowDimensions') return () => ({ width: 844, height: 390, scale: 2, fontScale: 1 });
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+});
 
 const mockSettingsAPI = (require('../services/api') as {
   settingsAPI: { getPomodoro: jest.Mock; updatePomodoro: jest.Mock };
@@ -296,5 +308,15 @@ describe('pending saves', () => {
 
     qc.getMutationCache().getAll().forEach((m) => m.destroy());
     qc.clear();
+  });
+});
+
+// B77 (D140): landscape. The whole screen sits inside a `screen-scroll` scroll container so
+// nothing is cut off when the window is short.
+describe('landscape (B77, D140)', () => {
+  it('renders its main content inside a scroll container', async () => {
+    await renderScreen();
+
+    expect(within(screen.getByTestId('screen-scroll')).getByTestId('input-api-url')).toBeTruthy();
   });
 });

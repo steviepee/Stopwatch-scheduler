@@ -126,3 +126,11 @@ describe('over-the-air updates', () => {
     expect(block).toContain('mobile');
   });
 });
+
+// B77 (D140): the phone follows device rotation. Native config, so it ships in a new preview
+// APK (U18) rather than over the air.
+describe('orientation (B77, D140)', () => {
+  it("app.json's orientation is default, not locked to portrait", () => {
+    expect(appJson.expo.orientation).toBe('default');
+  });
+});

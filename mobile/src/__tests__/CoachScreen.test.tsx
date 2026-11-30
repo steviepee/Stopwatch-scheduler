@@ -98,6 +98,8 @@ jest.mock('react-native', () => {
   return new Proxy(RNActual, {
     get(target, prop, receiver) {
       if (prop === 'KeyboardAvoidingView') return MockKeyboardAvoidingView;
+      // B77 (D140): landscape — simulate a short window for the scroll-container test below.
+      if (prop === 'useWindowDimensions') return () => ({ width: 844, height: 390, scale: 2, fontScale: 1 });
       return Reflect.get(target, prop, receiver);
     },
   });
@@ -666,5 +668,16 @@ describe('End conversation (B71)', () => {
     await act(async () => end.onPress());
     await waitFor(() => expect(mockedCoach.reject).toHaveBeenCalledWith(7));
     expect(router.back).toHaveBeenCalled();
+  });
+});
+
+// B77 (D140): landscape. The whole screen sits inside a `screen-scroll` scroll container so
+// nothing is cut off when the window is short.
+describe('landscape (B77, D140)', () => {
+  it('renders its main content inside a scroll container', async () => {
+    await renderWithClient(<CoachScreen />);
+
+    await screen.findByTestId('coach-input');
+    expect(within(screen.getByTestId('screen-scroll')).getByTestId('coach-input')).toBeTruthy();
   });
 });

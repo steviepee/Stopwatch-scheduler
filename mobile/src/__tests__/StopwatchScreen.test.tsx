@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Alert, StyleSheet } from 'react-native';
 
 import StopwatchScreen from '../app/(tabs)/index';
@@ -27,6 +27,20 @@ jest.mock('../services/api', () => ({
   settingsAPI: { getPomodoro: jest.fn() },
   sessionAPI: { getAll: jest.fn() },
 }));
+
+// B77 (D140): landscape. `useWindowDimensions` is mocked via a lazy Proxy over the real
+// `react-native` module, not a spread — a spread eagerly reads every own property, including
+// dev-only getters (DevMenu, Clipboard, ...) that throw outside a real native runtime (see B71's
+// note in CoachScreen.test.tsx).
+jest.mock('react-native', () => {
+  const RNActual = jest.requireActual('react-native');
+  return new Proxy(RNActual, {
+    get(target, prop, receiver) {
+      if (prop === 'useWindowDimensions') return () => ({ width: 844, height: 390, scale: 2, fontScale: 1 });
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+});
 
 // B64 (D109, D110): the Stopwatch tab reads `start` from `useLocalSearchParams` and clears it
 // with `router.setParams({ start: undefined })` (either the `router` export or `useRouter()`).
@@ -1175,5 +1189,16 @@ describe('Pomodoro picker filtered to Pomodoro Activities (B72, D134)', () => {
     expect(screen.getByTestId(`pomodoro-activity-${READING.id}`)).toBeTruthy();
     expect(screen.getByTestId(`pomodoro-activity-${LAUNDRY.id}`)).toBeTruthy();
     expect(screen.queryByTestId('pomodoro-show-all')).toBeNull();
+  });
+});
+
+// B77 (D140): landscape. The whole screen sits inside a `screen-scroll` scroll container
+// (ScrollView or a list) so nothing is cut off when the window is short.
+describe('landscape (B77, D140)', () => {
+  it('renders its main content inside a scroll container', async () => {
+    mockedUseTimer.mockReturnValue(timerMock({ status: 'idle', elapsedMs: 0 }));
+    await renderScreen();
+
+    expect(within(screen.getByTestId('screen-scroll')).getByTestId('mode-stopwatch')).toBeTruthy();
   });
 });

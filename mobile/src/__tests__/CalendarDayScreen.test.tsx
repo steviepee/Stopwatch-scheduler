@@ -48,6 +48,18 @@ jest.mock('../services/api', () => ({
   calendarImportAPI: { getEvents: jest.fn() },
 }));
 
+// B77 (D140): landscape. `useWindowDimensions` is mocked via a lazy Proxy over the real
+// `react-native` module (see CoachScreen.test.tsx's B71 note on why not a spread).
+jest.mock('react-native', () => {
+  const RNActual = jest.requireActual('react-native');
+  return new Proxy(RNActual, {
+    get(target, prop, receiver) {
+      if (prop === 'useWindowDimensions') return () => ({ width: 844, height: 390, scale: 2, fontScale: 1 });
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+});
+
 jest.mock('react-native-gesture-handler', () => {
   const registry: Record<string, { onEnd: (e: Record<string, unknown>) => void; hitSlop?: Record<string, number> }> = {};
 
@@ -380,5 +392,16 @@ describe('current time indicator', () => {
     await fireEvent.press(screen.getByTestId('day-nav-next'));
 
     expect(screen.queryByTestId('current-time-line')).toBeNull();
+  });
+});
+
+// B77 (D140): landscape. The whole screen sits inside a `screen-scroll` scroll container so
+// nothing is cut off when the window is short.
+describe('landscape (B77, D140)', () => {
+  it('renders its main content inside a scroll container', async () => {
+    await renderScreen();
+
+    await screen.findByTestId('day-label');
+    expect(within(screen.getByTestId('screen-scroll')).getByTestId('day-label')).toBeTruthy();
   });
 });

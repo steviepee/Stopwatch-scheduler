@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import ScheduleScreen from '../app/(tabs)/schedule';
 import { calendarImportAPI, taskAPI, scheduleAPI, insightsAPI } from '../services/api';
@@ -152,6 +152,18 @@ jest.mock('../services/api', () => ({
   calendarImportAPI: { getEvents: jest.fn() },
   insightsAPI: { getPeakHours: jest.fn() },
 }));
+
+// B77 (D140): landscape. `useWindowDimensions` is mocked via a lazy Proxy over the real
+// `react-native` module (see CoachScreen.test.tsx's B71 note on why not a spread).
+jest.mock('react-native', () => {
+  const RNActual = jest.requireActual('react-native');
+  return new Proxy(RNActual, {
+    get(target, prop, receiver) {
+      if (prop === 'useWindowDimensions') return () => ({ width: 844, height: 390, scale: 2, fontScale: 1 });
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+});
 
 let mockPickerValue = new Date('2026-02-01T09:00:00.000Z');
 const mockPickerProps: Record<string, { value: Date; mode: string }> = {};
@@ -1209,5 +1221,16 @@ describe('peak-hours hint (B45, D75)', () => {
     await screen.findByTestId('activity-row-7');
     expect(screen.queryByTestId('peak-hour-hint')).toBeNull();
     expect(screen.getByTestId('picker-start-time-open')).toHaveTextContent('10:15 AM');
+  });
+});
+
+// B77 (D140): landscape. The whole screen sits inside a `screen-scroll` scroll container so
+// nothing is cut off when the window is short.
+describe('landscape (B77, D140)', () => {
+  it('renders its main content inside a scroll container', async () => {
+    await renderScreen();
+
+    await screen.findByTestId('activity-row-7');
+    expect(within(screen.getByTestId('screen-scroll')).getByTestId('input-activity-search')).toBeTruthy();
   });
 });
