@@ -68,6 +68,13 @@ export default function TabsLayout() {
           tabBarIcon: ({ focused }) => <TabIcon glyph="📅" focused={focused} />,
         }}
       />
+      <Tabs.Screen
+        name="plan"
+        options={{
+          title: 'Coach',
+          tabBarIcon: ({ focused }) => <TabIcon glyph="🧭" focused={focused} />,
+        }}
+      />
     </Tabs>
   );
 }
