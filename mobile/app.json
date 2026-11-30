@@ -3,7 +3,7 @@
     "name": "Stopwatch Scheduler",
     "slug": "stopwatchscheduler",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "scheme": "stopwatchscheduler",
     "userInterfaceStyle": "automatic",

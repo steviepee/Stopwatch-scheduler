@@ -339,7 +339,7 @@ export default function ScheduleScreen() {
   const savedScheduleEventsPushed = savedSchedulePush?.items.filter((item) => item.calendar_event_id).length ?? 0;
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView testID="screen-scroll" style={styles.container} contentContainerStyle={styles.content}>
       <Text style={styles.heading}>Build a schedule</Text>
 
       {googleAuthError && (

@@ -766,10 +766,10 @@ U18 (deploy, APK rebuild, check).
   - [x] Test: with `useWindowDimensions` mocked to 844×390, each listed screen renders its main content inside a scroll container
 
 ### B77.impl — Mobile: landscape
-- **Status:** PENDING
+- **Status:** DONE
 - **Description:** Implement to the contract. Native config change: needs U18's APK build.
 - **Acceptance Criteria:**
-  - [ ] All B77.tests pass; mobile suite, tsc, and export pass
+  - [x] All B77.tests pass; mobile suite, tsc, and export pass
 
 ### U18. USER — Ship the follow-ups, APK rebuild, check
 - **Status:** USER

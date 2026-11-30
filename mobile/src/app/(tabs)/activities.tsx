@@ -71,74 +71,76 @@ export default function ActivitiesScreen() {
   }
 
   return (
-    <View style={styles.container}>
-      <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
-        {(tasks ?? []).map((task) => (
-          <Pressable
-            key={task.id}
-            testID={`activity-row-${task.id}`}
-            accessibilityRole="button"
-            style={styles.row}
-            onPress={() => router.push(`/activity/${task.id}` as Href)}>
-            <Text style={styles.rowName}>{task.name}</Text>
-            <View style={styles.rowMeta}>
-              {quadrantBadge(task) && (
-                <Text testID={`activity-quadrant-${task.id}`} style={styles.quadrantBadge}>
-                  {quadrantBadge(task)}
-                </Text>
-              )}
-              {options.showAverage && (
-                <Text testID={`activity-average-${task.id}`} style={styles.rowMetaText}>
-                  {formatElapsed(task.average_duration * 1000)}
-                </Text>
-              )}
-              <Text testID={`activity-count-${task.id}`} style={styles.rowMetaText}>
-                {task.total_recordings}
-              </Text>
-            </View>
-          </Pressable>
-        ))}
-      </ScrollView>
-
-      {!sheetOpen && (
-        <Pressable
-          testID="btn-add-activity"
-          accessibilityRole="button"
-          style={styles.addButton}
-          onPress={() => setSheetOpen(true)}>
-          <Text style={styles.addButtonLabel}>+ Add Activity</Text>
-        </Pressable>
-      )}
-
-      {sheetOpen && (
-        <View style={styles.sheet}>
-          <Text style={styles.sheetTitle}>New Activity</Text>
-          <TextInput
-            testID="input-activity-name"
-            style={styles.input}
-            placeholder="Name"
-            placeholderTextColor={colors.placeholder}
-            value={name}
-            onChangeText={setName}
-          />
-          <View style={styles.sheetActions}>
+    <View style={styles.outer}>
+      <ScrollView testID="screen-scroll" style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+        <View style={styles.listContent}>
+          {(tasks ?? []).map((task) => (
             <Pressable
-              testID="btn-activity-cancel"
+              key={task.id}
+              testID={`activity-row-${task.id}`}
               accessibilityRole="button"
-              style={[styles.button, styles.buttonMuted]}
-              onPress={closeSheet}>
-              <Text style={styles.buttonLabel}>Cancel</Text>
+              style={styles.row}
+              onPress={() => router.push(`/activity/${task.id}` as Href)}>
+              <Text style={styles.rowName}>{task.name}</Text>
+              <View style={styles.rowMeta}>
+                {quadrantBadge(task) && (
+                  <Text testID={`activity-quadrant-${task.id}`} style={styles.quadrantBadge}>
+                    {quadrantBadge(task)}
+                  </Text>
+                )}
+                {options.showAverage && (
+                  <Text testID={`activity-average-${task.id}`} style={styles.rowMetaText}>
+                    {formatElapsed(task.average_duration * 1000)}
+                  </Text>
+                )}
+                <Text testID={`activity-count-${task.id}`} style={styles.rowMetaText}>
+                  {task.total_recordings}
+                </Text>
+              </View>
             </Pressable>
-            <Pressable
-              testID="btn-activity-save"
-              accessibilityRole="button"
-              style={styles.button}
-              onPress={handleSave}>
-              <Text style={styles.buttonLabel}>Save</Text>
-            </Pressable>
-          </View>
+          ))}
         </View>
-      )}
+
+        {!sheetOpen && (
+          <Pressable
+            testID="btn-add-activity"
+            accessibilityRole="button"
+            style={styles.addButton}
+            onPress={() => setSheetOpen(true)}>
+            <Text style={styles.addButtonLabel}>+ Add Activity</Text>
+          </Pressable>
+        )}
+
+        {sheetOpen && (
+          <View style={styles.sheet}>
+            <Text style={styles.sheetTitle}>New Activity</Text>
+            <TextInput
+              testID="input-activity-name"
+              style={styles.input}
+              placeholder="Name"
+              placeholderTextColor={colors.placeholder}
+              value={name}
+              onChangeText={setName}
+            />
+            <View style={styles.sheetActions}>
+              <Pressable
+                testID="btn-activity-cancel"
+                accessibilityRole="button"
+                style={[styles.button, styles.buttonMuted]}
+                onPress={closeSheet}>
+                <Text style={styles.buttonLabel}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                testID="btn-activity-save"
+                accessibilityRole="button"
+                style={styles.button}
+                onPress={handleSave}>
+                <Text style={styles.buttonLabel}>Save</Text>
+              </Pressable>
+            </View>
+          </View>
+        )}
+      </ScrollView>
     </View>
   );
 }
@@ -156,8 +158,16 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: spacing.xl,
   },
-  list: {
+  outer: {
     flex: 1,
+    backgroundColor: 'transparent',
+  },
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: spacing.lg,
+    gap: spacing.md,
   },
   listContent: {
     gap: spacing.sm,

@@ -355,6 +355,7 @@ export default function CalendarDayScreen() {
       ref={containerRef}
       style={styles.container}
       onLayout={() => containerRef.current?.measureInWindow?.((_x, y) => { containerTop.value = y; })}>
+      <ScrollView testID="screen-scroll" style={styles.chromeScroll}>
       <View style={styles.viewToggleRow}>
         <Pressable
           testID="view-toggle-day"
@@ -392,35 +393,6 @@ export default function CalendarDayScreen() {
             <Text style={styles.navLabel}>›</Text>
           </Pressable>
         </View>
-      )}
-
-      {viewMode === 'week' && (
-        <ScrollView testID="week-agenda">
-          {weekDays.map((weekDay, index) => {
-            const key = dayKey(weekDay);
-            const items = buildWeekAgendaItems(weekDay, weekGoogleQueries[index]?.data ?? []);
-            return (
-              <Pressable
-                key={key}
-                testID={`week-day-${key}`}
-                accessibilityRole="button"
-                style={styles.weekDaySection}
-                onPress={() => {
-                  setDay(weekDay);
-                  setViewMode('day');
-                }}>
-                <Text style={styles.weekDayLabel}>{formatDayShort(weekDay)}</Text>
-                {items.map((item) => (
-                  <View key={`${item.type}-${item.id}`} testID={`week-${item.type}-${item.id}`} style={styles.weekItemRow}>
-                    <Text style={styles.weekItemText}>
-                      {formatClock(item.start, clock24h)}  {item.name}
-                    </Text>
-                  </View>
-                ))}
-              </Pressable>
-            );
-          })}
-        </ScrollView>
       )}
 
       {viewMode === 'day' && (
@@ -556,7 +528,41 @@ export default function CalendarDayScreen() {
           </Pressable>
         </View>
       )}
+      </>
+      )}
+      </ScrollView>
 
+      {viewMode === 'week' && (
+        <ScrollView testID="week-agenda">
+          {weekDays.map((weekDay, index) => {
+            const key = dayKey(weekDay);
+            const items = buildWeekAgendaItems(weekDay, weekGoogleQueries[index]?.data ?? []);
+            return (
+              <Pressable
+                key={key}
+                testID={`week-day-${key}`}
+                accessibilityRole="button"
+                style={styles.weekDaySection}
+                onPress={() => {
+                  setDay(weekDay);
+                  setViewMode('day');
+                }}>
+                <Text style={styles.weekDayLabel}>{formatDayShort(weekDay)}</Text>
+                {items.map((item) => (
+                  <View key={`${item.type}-${item.id}`} testID={`week-${item.type}-${item.id}`} style={styles.weekItemRow}>
+                    <Text style={styles.weekItemText}>
+                      {formatClock(item.start, clock24h)}  {item.name}
+                    </Text>
+                  </View>
+                ))}
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      )}
+
+      {viewMode === 'day' && (
+      <>
       <ScrollView
         ref={gridRef}
         style={styles.grid}
@@ -813,6 +819,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'transparent',
+  },
+  chromeScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
   },
   viewToggleRow: {
     flexDirection: 'row',

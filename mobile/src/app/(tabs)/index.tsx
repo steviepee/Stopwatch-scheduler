@@ -232,6 +232,7 @@ export default function StopwatchScreen() {
 
   return (
     <View style={styles.container}>
+      <ScrollView testID="screen-scroll" style={styles.scroll} contentContainerStyle={styles.scrollContent}>
       <View style={styles.modeSwitch}>
         {(['stopwatch', 'pomodoro'] as const).map((option) => (
           <Pressable
@@ -334,6 +335,7 @@ export default function StopwatchScreen() {
           </Text>
         </GlassView>
       )}
+      </ScrollView>
 
       {pickerOpen && (
         <View testID="pomodoro-picker" style={styles.sheet}>
@@ -485,11 +487,17 @@ export default function StopwatchScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: 'transparent',
+  },
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
     alignItems: 'center',
     justifyContent: 'center',
     padding: spacing.lg,
-    backgroundColor: 'transparent',
     gap: spacing.lg,
+    flexGrow: 1,
   },
   elapsed: {
     ...typography.display,

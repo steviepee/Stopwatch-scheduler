@@ -226,7 +226,7 @@ export default function SettingsScreen() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView testID="screen-scroll" style={styles.container} contentContainerStyle={styles.content}>
       <Text style={styles.label}>API URL</Text>
       <TextInput
         testID="input-api-url"

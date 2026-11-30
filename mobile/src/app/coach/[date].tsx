@@ -192,7 +192,7 @@ export default function CoachScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior="padding">
+    <KeyboardAvoidingView testID="screen-scroll" style={styles.container} behavior="padding">
       <View style={styles.header}>
         <Text style={styles.title}>{`Plan ${date}`}</Text>
         {conversation && !closed && (

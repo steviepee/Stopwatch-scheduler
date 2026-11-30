@@ -80,7 +80,7 @@ export default function ActivityDetailScreen() {
   }, [logs]);
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView testID="screen-scroll" style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.quadrantGrid}>
         {QUADRANTS.map((quadrant) => (
           <Pressable

@@ -403,6 +403,7 @@ export default function RecordingsScreen() {
 
   return (
     <View style={styles.container}>
+      <ScrollView testID="screen-scroll" style={styles.scroll} contentContainerStyle={styles.scrollContent}>
       <Pressable
         testID="btn-add-manual"
         accessibilityRole="button"
@@ -462,7 +463,7 @@ export default function RecordingsScreen() {
         </View>
       </View>
 
-      <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
+      <View style={styles.listContent}>
         {pendingSessions.map((mutation) => (
           <GlassView
             key={`pending-${mutation.mutationId}`}
@@ -524,6 +525,7 @@ export default function RecordingsScreen() {
               ))}
           </View>
         ))}
+      </View>
       </ScrollView>
 
       {actionsFor && (
@@ -597,6 +599,11 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'transparent',
+  },
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
     padding: spacing.lg,
     gap: spacing.md,
   },
@@ -644,9 +651,6 @@ const styles = StyleSheet.create({
   dateLabel: {
     ...typography.caption,
     color: colors.textMuted,
-  },
-  list: {
-    flex: 1,
   },
   listContent: {
     gap: spacing.sm,
