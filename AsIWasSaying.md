@@ -1,8 +1,24 @@
-# Standing Orders — Build 2c
+# Standing Orders — Build 3a
 
-Current as of 2026-11-05. Read this, then `prd.md`.
+Current as of 2026-11-29. Read this, then `prd.md`.
 
 ## 0. Pick up here
+
+**Build 3a follow-ups (2026-11-29).** The loop finished B60–B67, B69 and B70 on 2026-11-19
+(last 0e277e8). U15 passed. U16 was deployed as 0e277e8 (revision 0000012, phone OTA on
+preview); steps 1–7 pass on both clients, **step 8 is not done yet** (Coach usage vs the
+Anthropic console, and `python scripts/coach_metrics.py --csv /tmp/coach` from `backend/` with
+the venv active). U16's findings became D133–D140, B71–B77 and U18 (committed 2116eaa):
+Pomodoro Recordings section and Pomodoro-only Activity picker, Recordings grouped by month,
+highlighted Activity in the phone's save sheet, a Coach tab on both clients (calendar button
+stays), Reject renamed End conversation, the Coach input kept above the Android keyboard
+(first), and landscape. **Running now:** `./ralph.sh --max 14` for B71–B77, started
+2026-11-29. **Next:** when it finishes, U18: `./deploy.sh`, then a new preview APK
+(`cd mobile && eas build --profile preview --platform android`; landscape is native config),
+then U18's six checks. Commits since 0e277e8 are not pushed. Do not rerun the `--max 8`
+backend loop below; that work is done.
+
+**Earlier (2026-11-05 to 2026-11-19):**
 
 **Build 2c is complete (2026-11-04).** The loop did B47–B55. U11 passed cold (343/343). U12
 deployed and rebuilt the preview APK only: the development build was skipped on purpose,
@@ -28,8 +44,8 @@ env `ANTHROPIC_API_KEY`, revision 0000010 healthy). U14 DONE. **D122 added:** a 
 producing `backend/app/prompts/coach_system.md`. B60–B67 are `HOLD (until U17)`.
 **U17 done (2026-11-18):** the user signed off on `coach_system.md`; findings and prompt size
 are in `progress.md`. U17 added D123–D132 and task pairs B69/B70 (app-wide clock, Save as
-Recording), placed before B65 and B67. **Next:** B60–B67, B69 and B70 are PENDING (20 loop
-tasks). Run the loop for the 8 backend tasks only (`--max 8`, B60–B63), then U15 (deploy,
+Recording), placed before B65 and B67. **Done since (2026-11-19):** B60–B67, B69 and B70 (20 loop
+tasks). The plan was to run the loop for the 8 backend tasks only (`--max 8`, B60–B63), then U15 (deploy,
 first real conversation, link check) before the remaining 12 client tasks, so a Coach problem
 found at U15 isn't built on. Start reminders go through Google Calendar, so no APK
 build is expected.
