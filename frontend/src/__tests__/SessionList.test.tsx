@@ -363,6 +363,8 @@ describe('Pomodoro summary line (B55, D81)', () => {
 
   it('shows the Pomodoro summary with the average break', () => {
     renderRows();
+    // B75 (D133): Pomodoro Recordings now live in the Pomodoro section.
+    fireEvent.click(screen.getByTestId('section-pomodoro'));
     expect(screen.getByTestId('session-pomodoro-30')).toHaveTextContent(
       'Pomodoro · 3 × avg 25m work · avg break 5m'
     );
@@ -370,6 +372,7 @@ describe('Pomodoro summary line (B55, D81)', () => {
 
   it('omits the average break when there were no breaks', () => {
     renderRows();
+    fireEvent.click(screen.getByTestId('section-pomodoro'));
     const line = screen.getByTestId('session-pomodoro-31');
     expect(line).toHaveTextContent('Pomodoro · 1 × avg 25m work');
     expect(line).not.toHaveTextContent('avg break');
@@ -378,5 +381,128 @@ describe('Pomodoro summary line (B55, D81)', () => {
   it('a plain Recording has no summary line', () => {
     renderRows();
     expect(screen.queryByTestId('session-pomodoro-32')).not.toBeInTheDocument();
+  });
+});
+
+// B75 (D133, D135), web parity with mobile's B73. A two-way switch `section-recordings` /
+// `section-pomodoro` (default Recordings, selected one carrying `aria-pressed="true"`) splits
+// the list by whether `pomodoro_work_intervals` is set. The visible list (within the chosen
+// section, after search/date filters) groups by local month of `created_at`, newest first, each
+// group a header `data-testid="month-<YYYY-MM>"` reading `<Month YYYY> · <count>`; the newest
+// group starts open, older ones closed until their header is pressed; a search or date filter
+// forces open every group with a match.
+describe('sections and month groups (B75, D133-D135)', () => {
+  const PLAIN_FEB = {
+    id: 40,
+    name: 'February Swim',
+    duration: 600,
+    pomodoro_work_intervals: null,
+    created_at: '2026-02-05T10:00:00.000Z',
+    updated_at: '2026-02-05T10:00:00.000Z',
+  } as StopwatchSession;
+
+  const POMODORO_FEB = {
+    id: 41,
+    name: 'Gym',
+    duration: 6000,
+    pomodoro_work_intervals: 4,
+    created_at: '2026-02-10T10:00:00.000Z',
+    updated_at: '2026-02-10T10:00:00.000Z',
+  } as StopwatchSession;
+
+  const JAN_SESSION = {
+    id: 42,
+    name: 'January Run',
+    duration: 1200,
+    pomodoro_work_intervals: null,
+    created_at: '2026-01-15T10:00:00.000Z',
+    updated_at: '2026-01-15T10:00:00.000Z',
+  } as StopwatchSession;
+
+  const FEB_SESSION_1 = {
+    id: 43,
+    name: 'February Walk',
+    duration: 900,
+    pomodoro_work_intervals: null,
+    created_at: '2026-02-20T10:00:00.000Z',
+    updated_at: '2026-02-20T10:00:00.000Z',
+  } as StopwatchSession;
+
+  const FEB_SESSION_2 = {
+    id: 44,
+    name: 'February Run',
+    duration: 1500,
+    pomodoro_work_intervals: null,
+    created_at: '2026-02-25T10:00:00.000Z',
+    updated_at: '2026-02-25T10:00:00.000Z',
+  } as StopwatchSession;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  function renderSessions(sessions: StopwatchSession[]) {
+    render(
+      <SessionList
+        sessions={sessions}
+        onDeleteSession={vi.fn()}
+        onUpdateSession={vi.fn()}
+      />
+    );
+  }
+
+  it('default section hides Pomodoro Recordings; the Pomodoro section shows only them', () => {
+    renderSessions([PLAIN_FEB, POMODORO_FEB]);
+
+    expect(screen.getByTestId('section-recordings')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('section-pomodoro')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText('February Swim')).toBeInTheDocument();
+    expect(screen.queryByText('Gym')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('section-pomodoro'));
+
+    expect(screen.getByTestId('section-pomodoro')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('section-recordings')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText('Gym')).toBeInTheDocument();
+    expect(screen.queryByText('February Swim')).not.toBeInTheDocument();
+  });
+
+  it('months group newest first with counts; only the newest is open; a header press toggles', () => {
+    renderSessions([JAN_SESSION, FEB_SESSION_1, FEB_SESSION_2]);
+
+    const headers = screen.getAllByTestId(/^month-\d{4}-\d{2}$/);
+    expect(headers.map((h) => h.getAttribute('data-testid'))).toEqual(['month-2026-02', 'month-2026-01']);
+    expect(screen.getByTestId('month-2026-02')).toHaveTextContent('February 2026 · 2');
+    expect(screen.getByTestId('month-2026-01')).toHaveTextContent('January 2026 · 1');
+
+    expect(screen.getByText('February Walk')).toBeInTheDocument();
+    expect(screen.getByText('February Run')).toBeInTheDocument();
+    expect(screen.queryByText('January Run')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('month-2026-01'));
+    expect(screen.getByText('January Run')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('month-2026-02'));
+    expect(screen.queryByText('February Walk')).not.toBeInTheDocument();
+    expect(screen.queryByText('February Run')).not.toBeInTheDocument();
+  });
+
+  it('a search opens every group with a match and searches only the chosen section', () => {
+    renderSessions([JAN_SESSION, FEB_SESSION_1, FEB_SESSION_2, POMODORO_FEB]);
+
+    expect(screen.queryByText('January Run')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText('Search by name...'), { target: { value: 'january' } });
+
+    expect(screen.getByText('January Run')).toBeInTheDocument();
+    expect(screen.queryByText('February Walk')).not.toBeInTheDocument();
+    expect(screen.queryByText('February Run')).not.toBeInTheDocument();
+
+    // "Gym" (POMODORO_FEB's name) exists but is in the Pomodoro section, not this one.
+    fireEvent.change(screen.getByPlaceholderText('Search by name...'), { target: { value: 'gym' } });
+    expect(screen.queryByText('Gym')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('section-pomodoro'));
+    expect(screen.getByText('Gym')).toBeInTheDocument();
   });
 });

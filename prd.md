@@ -714,7 +714,7 @@ U18 (deploy, APK rebuild, check).
   - [ ] All B74.tests pass; mobile suite, tsc, and export pass
 
 ### B75.tests — Web: Recordings sections, month groups, Pomodoro picker
-- **Status:** PENDING
+- **Status:** DONE
 - **Description:** D133–D135 on the web. Recordings in `SessionList.tsx`; picker in `Stopwatch.tsx`.
 - **Contract:**
   - `SessionList`: buttons `section-recordings` / `section-pomodoro` (`aria-pressed`), same split as
@@ -723,8 +723,8 @@ U18 (deploy, APK rebuild, check).
   - `Stopwatch` gains a `sessions: StopwatchSession[]` prop, passed by `HomePage`. Its Pomodoro
     picker follows B72's rule, with `data-testid="pomodoro-show-all"`.
 - **Acceptance Criteria:**
-  - [ ] Test: sections split Recordings and Pomodoro; months group, newest open, header toggles, search opens matches
-  - [ ] Test: Pomodoro picker filter and Show all, and the no-history case
+  - [x] Test: sections split Recordings and Pomodoro; months group, newest open, header toggles, search opens matches
+  - [x] Test: Pomodoro picker filter and Show all, and the no-history case
 
 ### B75.impl — Web: Recordings sections, month groups, Pomodoro picker
 - **Status:** PENDING

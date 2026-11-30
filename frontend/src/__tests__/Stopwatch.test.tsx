@@ -1,7 +1,9 @@
+import type { ComponentType } from 'react';
 import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import { vi, type Mock } from 'vitest';
 import Stopwatch from '../components/Stopwatch';
 import { settingsAPI } from '../services/api';
+import type { Task, StopwatchSession, StopwatchSessionCreate } from '../types';
 
 vi.mock('../services/api', () => ({
   settingsAPI: {
@@ -884,6 +886,93 @@ describe('Pomodoro on the stopwatch card (B55)', () => {
       expect(screen.getByTestId('pomodoro-phase-time')).toHaveTextContent('21:00 left');
       expect(screen.getByTestId('pomodoro-resume')).toBeInTheDocument();
     });
+  });
+});
+
+// B75 (D134), web parity with mobile's B72: the Pomodoro picker's Activity list comes from a new
+// `sessions: StopwatchSession[]` prop (passed by HomePage, not fetched here) rather than `tasks`
+// directly. A task qualifies once some session has `task_id` equal to it and a non-null
+// `pomodoro_work_intervals`. Default view is the qualifying set only, plus the unaffected
+// `pomodoro-activity-new` row. `data-testid="pomodoro-show-all"` toggles to every Activity and
+// flips its own label to "Show Pomodoro Activities"; with no qualifying session at all, every
+// Activity shows from the start and the toggle is not rendered.
+// Contract pinned here (choice the PRD leaves open): the new prop is cast in via `ComponentType`
+// since the current `Stopwatch` component has no `sessions` prop yet.
+describe('Pomodoro picker filtered to Pomodoro Activities (B75, D134)', () => {
+  const StopwatchWithSessions = Stopwatch as unknown as ComponentType<{
+    tasks: Task[];
+    sessions: StopwatchSession[];
+    onSaveTime: (taskId: number, duration: number, notes?: string) => void;
+    onSaveSession: (session: StopwatchSessionCreate) => void;
+  }>;
+
+  const POMODORO_TASKS: Task[] = [
+    ...RUN_TASKS,
+    { id: 5, name: 'Yoga', average_duration: 600, total_recordings: 0, created_at: '', updated_at: '' },
+  ];
+
+  function pomodoroSession(overrides: Partial<StopwatchSession> = {}): StopwatchSession {
+    return {
+      id: 100,
+      name: 'Session',
+      duration: 1500,
+      created_at: '2026-01-01T00:00:00.000Z',
+      updated_at: '2026-01-01T00:00:00.000Z',
+      ...overrides,
+    } as StopwatchSession;
+  }
+
+  function renderWithSessions(sessions: StopwatchSession[]) {
+    render(
+      <StopwatchWithSessions
+        tasks={POMODORO_TASKS}
+        sessions={sessions}
+        onSaveTime={vi.fn()}
+        onSaveSession={vi.fn()}
+      />
+    );
+  }
+
+  const getPomodoro = settingsAPI.getPomodoro as unknown as Mock;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    getPomodoro.mockResolvedValue(SERVER_SETTINGS);
+  });
+
+  it('lists only Activities with a Pomodoro session, with a Show all toggle', async () => {
+    renderWithSessions([
+      pomodoroSession({ id: 1, task_id: 3, pomodoro_work_intervals: 2 }),
+      pomodoroSession({ id: 2, task_id: 4, pomodoro_work_intervals: null }),
+    ]);
+    await openPicker();
+
+    expect(screen.getByTestId('pomodoro-activity-3')).toBeInTheDocument();
+    expect(screen.queryByTestId('pomodoro-activity-4')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('pomodoro-activity-5')).not.toBeInTheDocument();
+    expect(screen.getByTestId('pomodoro-activity-new')).toBeInTheDocument();
+    expect(screen.getByTestId('pomodoro-show-all')).toHaveTextContent('Show all Activities');
+  });
+
+  it('Show all reveals every Activity and flips its own label', async () => {
+    renderWithSessions([pomodoroSession({ id: 1, task_id: 3, pomodoro_work_intervals: 4 })]);
+    await openPicker();
+
+    fireEvent.click(screen.getByTestId('pomodoro-show-all'));
+
+    expect(screen.getByTestId('pomodoro-activity-4')).toBeInTheDocument();
+    expect(screen.getByTestId('pomodoro-activity-5')).toBeInTheDocument();
+    expect(screen.getByTestId('pomodoro-show-all')).toHaveTextContent('Show Pomodoro Activities');
+  });
+
+  it('with no Pomodoro history lists every Activity and hides the toggle', async () => {
+    renderWithSessions([pomodoroSession({ id: 1, task_id: 3, pomodoro_work_intervals: null })]);
+    await openPicker();
+
+    expect(screen.getByTestId('pomodoro-activity-4')).toBeInTheDocument();
+    expect(screen.getByTestId('pomodoro-activity-5')).toBeInTheDocument();
+    expect(screen.queryByTestId('pomodoro-show-all')).not.toBeInTheDocument();
   });
 });
 
