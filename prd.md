@@ -698,7 +698,17 @@ U18 (deploy, APK rebuild, check).
   - [x] Test: the tab layout has a `plan` screen titled Coach
 
 ### B74.impl — Mobile: Coach tab
-- **Status:** PENDING
+- **Status:** BLOCKED
+- **Failure Notes:** `PlanScreen.test.tsx`'s first two tests call `render(<PlanScreen />);` without
+  `await`, then immediately call `screen.getByTestId(...)` synchronously. The pinned
+  `@testing-library/react-native` (14.0.1) `render()` is always asynchronous — its `act()` wraps
+  every callback in `async () => await callback()`, which forces at least one microtask tick
+  before any render completes, even for a fully synchronous component (confirmed with a throwaway
+  component: `await render(...)` passes immediately, the same call left unawaited fails with
+  `` `render` function has not been called `` regardless of what's rendered). No implementation
+  can make these two tests pass as written; they need `await render(...)` in `PlanScreen.test.tsx`
+  lines 63 and 89. Reverted the throwaway `(tabs)/plan.tsx` and `_layout.tsx` edit; nothing left
+  uncommitted.
 - **Description:** Implement to the contract.
 - **Acceptance Criteria:**
   - [ ] All B74.tests pass; mobile suite, tsc, and export pass
