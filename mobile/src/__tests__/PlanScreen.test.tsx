@@ -60,7 +60,7 @@ afterEach(() => {
 
 describe('the Coach tab', () => {
   it('defaults to tomorrow; prev stops at today; Plan with Coach pushes the chosen date’s route', async () => {
-    render(<PlanScreen />);
+    await render(<PlanScreen />);
 
     expect(screen.getByTestId('plan-day-label')).toHaveTextContent(formatDayLong(TOMORROW));
     expect(screen.getByTestId('btn-plan-prev')).not.toBeDisabled();
@@ -86,7 +86,7 @@ describe('the Coach tab', () => {
 
   it('is disabled offline with the message', async () => {
     onlineManager.setOnline(false);
-    render(<PlanScreen />);
+    await render(<PlanScreen />);
 
     const button = screen.getByTestId('btn-plan-coach');
     expect(button).toBeDisabled();
