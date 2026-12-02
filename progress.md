@@ -2542,3 +2542,11 @@ Each iteration appends its results here so the next session knows what worked, w
 - **Files changed:** mobile/src/app/(tabs)/plan.tsx, mobile/src/app/(tabs)/_layout.tsx, prd.md, progress.md
 - **Verification:** from `mobile/`: `npx jest --ci --forceExit src/__tests__/PlanScreen.test.tsx` 3/3 passed; full suite `npx jest --ci --forceExit` 430/430 passed, 23 suites (no regressions); `npx tsc --noEmit` clean; `npx expo export --platform android` succeeded.
 - **Gotchas:** None beyond what B74.tests already logged. Reused `calendar.tsx`'s `nav`/`navButton`/`navLabel`/`dayLabel`/`dimmed`/`actionRow`/`actionButton`/`buttonLabel`/`statusText` style shapes verbatim (each screen keeps its own `StyleSheet.create`, per that file's own convention) rather than inventing new names.
+
+## U18. USER: Ship the follow-ups, APK rebuild, check
+- **Date:** 2026-12-01
+- **Status:** DONE, with two findings
+- **Summary:** Deployed 0a44ded (revision 0000013). `deploy.sh`'s update step was OOM-killed (all platforms, swap full); reran the Android update alone (runtime 64344de8). Preview APK build 99b4e76c installed on the phone. Landscape works on every tab; Recordings/Pomodoro sections, the Pomodoro picker, and the highlighted Activity on save all pass. Coach tab and End conversation in use.
+- **Findings:**
+  - Calendar day view in landscape: the time grid gets almost no height (B77's chrome scroll can take all the height, plus the Activities panel), so times can't be scrolled. User wants the Activities panel about half height in landscape and the grid scrollable as in portrait → D141, B78.
+  - Coach input in portrait is still covered by the keyboard. Landscape only looks fixed because Android's full-screen keyboard shows the text. Likely missing `keyboardVerticalOffset` for the Stack header. Low priority per the user → D142, B79 HOLD.

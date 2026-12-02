@@ -80,6 +80,8 @@ U18 (deploy, APK rebuild, check).
 | D138 | End conversation (U16) | The Coach's **Reject** button is renamed **End conversation**, asks first (`End this conversation? The plan won't be added.`), then does what Reject did. The stored status stays `rejected` |
 | D139 | Coach input above the keyboard (U16) | On Android the Coach screen's input and Send stay visible above the keyboard while typing, and the message list scrolls to the newest message when the keyboard opens. Ships over the air, before landscape |
 | D140 | Landscape (U16) | The phone app follows the device's rotation (`orientation: "default"`). Native config, so it ships in a new preview APK (U18). Every screen must be usable in landscape: content that no longer fits scrolls |
+| D141 | Calendar day view in landscape (U18) | When the window is wider than tall, the day grid keeps a usable, scrollable height with its hour labels: the controls above it scroll inside a capped strip, and the Activities panel is about half its portrait height (search and Activity chips share one row, the drag hint is hidden). Dragging from the panel onto the grid works in both orientations |
+| D142 | Coach input in portrait (U18, low priority) | In portrait the Coach input must sit above the keyboard. B71's `behavior="padding"` was not enough: the screen has a Stack header and no `keyboardVerticalOffset`. Landscape only looked fixed because Android's full-screen keyboard shows the text itself. HOLD until the user schedules it |
 
 ## Rules for this PRD
 
@@ -762,7 +764,7 @@ U18 (deploy, APK rebuild, check).
   - [x] All B77.tests pass; mobile suite, tsc, and export pass
 
 ### U18. USER — Ship the follow-ups, APK rebuild, check
-- **Status:** USER
+- **Status:** DONE (2026-12-01; calendar landscape → B78, Coach portrait keyboard → B79 HOLD)
 - **Description:** From the repo root, with everything committed:
   ```bash
   ./deploy.sh
@@ -778,4 +780,50 @@ U18 (deploy, APK rebuild, check).
   6. Rotate the phone on every tab, Settings and the Coach: the app turns and nothing is cut off.
   Record results in `progress.md`.
 - **Acceptance Criteria:**
-  - [ ] All six pass; any failure recorded with the task it reopens
+  - [x] All six pass; any failure recorded with the task it reopens
+
+## Follow-ups from U18 (2026-12-01)
+
+### B78.tests — Mobile: calendar day view in landscape
+- **Status:** PENDING
+- **Description:** D141. `(tabs)/calendar.tsx`. Landscape means `useWindowDimensions()` width > height.
+- **Contract:**
+  - The chrome `ScrollView` (`screen-scroll`, above the grid) has `maxHeight` of at most 30% of the
+    window height in landscape; unchanged in portrait.
+  - The grid `ScrollView` (give it `testID="day-grid"`) has `minHeight` of at least 40% of the window
+    height in landscape, and keeps its hour labels (`hour-label-<h>` or the existing gutter testIDs).
+  - In landscape the bank panel, when expanded, puts `bank-search` and the Activity chips in one
+    row (`testID="bank-row"`, `flexDirection: 'row'`) and does not render the drag hint text
+    (`Hold an activity, then drag it onto the day.`). Portrait is unchanged.
+  - Long-press drag from the bank onto the grid still schedules a Block in landscape (existing
+    drag test, run with landscape dimensions).
+- **Acceptance Criteria:**
+  - [ ] Test: at 844×390 the chrome strip is capped, the grid has its minimum height, and hour labels render
+  - [ ] Test: at 844×390 the bank row holds search and chips and the hint is absent; at 390×844 the hint shows
+  - [ ] Test: a bank drop at 844×390 still creates a Block
+
+### B78.impl — Mobile: calendar day view in landscape
+- **Status:** PENDING
+- **Description:** Implement to the contract. Ships over the air (no native change).
+- **Acceptance Criteria:**
+  - [ ] All B78.tests pass; mobile suite, tsc, and export pass
+
+### B79 — Mobile: Coach input above the keyboard in portrait
+- **Status:** HOLD
+- **Description:** D142. In `coach/[date].tsx`, add `keyboardVerticalOffset={useHeaderHeight()}`
+  (from `@react-navigation/elements`, already a dependency of Expo Router) to the
+  `KeyboardAvoidingView`, and check the message list still scrolls to the end on
+  `keyboardDidShow`. If that is not enough on the phone, the next step is
+  `react-native-keyboard-controller` (a new dependency, so not loop work). Split into
+  .tests/.impl when it goes PENDING.
+
+### U19. USER — Check the landscape calendar
+- **Status:** USER
+- **Description:** Commit, then `./deploy.sh` (over the air; no APK). If the update step is killed
+  for memory, rerun only the Android update:
+  `cd mobile && EXPO_PUBLIC_API_URL=https://api.stopwatchscheduler.app/api eas update --channel preview --environment preview --platform android --message "$(git log -1 --format=%h)" --non-interactive`.
+  Restart the app twice, then on the calendar day view in landscape: the time grid scrolls with
+  its hour labels, the Activities panel is about half height, and a dragged Activity lands on the
+  day. Repeat in portrait. Record results in `progress.md`.
+- **Acceptance Criteria:**
+  - [ ] Landscape and portrait both pass
