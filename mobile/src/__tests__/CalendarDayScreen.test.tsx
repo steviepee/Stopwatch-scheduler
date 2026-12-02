@@ -48,13 +48,16 @@ jest.mock('../services/api', () => ({
   calendarImportAPI: { getEvents: jest.fn() },
 }));
 
-// B77 (D140): landscape. `useWindowDimensions` is mocked via a lazy Proxy over the real
-// `react-native` module (see CoachScreen.test.tsx's B71 note on why not a spread).
+// B77 (D140) / B78 (D141): landscape. `useWindowDimensions` is mocked via a lazy Proxy over the
+// real `react-native` module (see CoachScreen.test.tsx's B71 note on why not a spread).
+// `mockDimensions` is reassigned by individual tests (before rendering) to switch between
+// landscape and portrait; `beforeEach` resets it back to B77's landscape default.
+let mockDimensions = { width: 844, height: 390, scale: 2, fontScale: 1 };
 jest.mock('react-native', () => {
   const RNActual = jest.requireActual('react-native');
   return new Proxy(RNActual, {
     get(target, prop, receiver) {
-      if (prop === 'useWindowDimensions') return () => ({ width: 844, height: 390, scale: 2, fontScale: 1 });
+      if (prop === 'useWindowDimensions') return () => mockDimensions;
       return Reflect.get(target, prop, receiver);
     },
   });
@@ -194,6 +197,7 @@ beforeEach(() => {
   );
   mockedTasksGetAll.mockResolvedValue([]);
   mockedGetEvents.mockResolvedValue([]);
+  mockDimensions = { width: 844, height: 390, scale: 2, fontScale: 1 };
   for (const key of Object.keys(gestureRegistry())) delete gestureRegistry()[key];
 });
 
@@ -403,5 +407,76 @@ describe('landscape (B77, D140)', () => {
 
     await screen.findByTestId('day-label');
     expect(within(screen.getByTestId('screen-scroll')).getByTestId('day-label')).toBeTruthy();
+  });
+});
+
+// B78 (D141): the day grid keeps a usable, scrollable height in landscape, with its chrome
+// capped above it and the bank panel's search/chips sharing one row.
+describe('calendar day view in landscape (B78, D141)', () => {
+  it('caps the chrome strip, gives the grid its minimum height, and keeps the hour labels', async () => {
+    mockDimensions = { width: 844, height: 390, scale: 2, fontScale: 1 };
+    await renderScreen();
+
+    await screen.findByTestId('day-label');
+    const { StyleSheet } = require('react-native');
+
+    const chromeStyle = StyleSheet.flatten(screen.getByTestId('screen-scroll').props.style);
+    expect(chromeStyle.maxHeight).toBeLessThanOrEqual(390 * 0.3);
+
+    const grid = screen.getByTestId('day-grid');
+    const gridStyle = StyleSheet.flatten(grid.props.style);
+    expect(gridStyle.minHeight).toBeGreaterThanOrEqual(390 * 0.4);
+
+    expect(within(grid).getByTestId('hour-label-0')).toBeTruthy();
+    expect(within(grid).getByTestId('hour-label-23')).toBeTruthy();
+  });
+
+  it('holds the bank search and chips in one row with the hint hidden in landscape; the hint shows in portrait', async () => {
+    mockedTasksGetAll.mockResolvedValue([task({ id: 1, name: 'Reading' })]);
+    const { StyleSheet } = require('react-native');
+
+    mockDimensions = { width: 844, height: 390, scale: 2, fontScale: 1 };
+    const landscape = await renderScreen();
+    await landscape.findByTestId('bank-item-1');
+
+    const bankRow = landscape.getByTestId('bank-row');
+    expect(StyleSheet.flatten(bankRow.props.style).flexDirection).toBe('row');
+    expect(within(bankRow).getByTestId('bank-search')).toBeTruthy();
+    expect(within(bankRow).getByTestId('bank-item-1')).toBeTruthy();
+    expect(landscape.queryByText('Hold an activity, then drag it onto the day.')).toBeNull();
+    landscape.unmount();
+
+    mockDimensions = { width: 390, height: 844, scale: 2, fontScale: 1 };
+    const portrait = await renderScreen();
+    await portrait.findByTestId('bank-item-1');
+    expect(portrait.getByText('Hold an activity, then drag it onto the day.')).toBeTruthy();
+  });
+
+  it('still schedules a Block when a Bank Activity is dropped on the grid', async () => {
+    mockDimensions = { width: 844, height: 390, scale: 2, fontScale: 1 };
+    const deepWork = task({ id: 7, name: 'Deep work', average_duration: 1800 });
+    mockedTasksGetAll.mockResolvedValue([deepWork]);
+    mockedPlaceActivity.mockImplementation((date: string, body: { task_id: number; scheduled_time: string }) => {
+      const placed = item({
+        id: 70,
+        schedule_id: 50,
+        task_id: 7,
+        task: deepWork,
+        scheduled_time: body.scheduled_time,
+        estimated_duration: 1800,
+      });
+      schedules = [{ id: 50, target_date: date, is_regimen: false, items: [placed] }];
+      return Promise.resolve(placed);
+    });
+    await renderScreen();
+
+    await screen.findByTestId('bank-item-7');
+    await fireEvent(screen.getByTestId('bank-panel'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 600, width: 400, height: 200 } },
+    });
+    gestureRegistry()['bank-item-7'].onEnd({ absoluteY: 540 });
+
+    await waitFor(() => expect(mockedPlaceActivity).toHaveBeenCalledTimes(1));
+    await screen.findByTestId('item-block-70');
   });
 });

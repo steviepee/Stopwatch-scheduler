@@ -785,7 +785,7 @@ U18 (deploy, APK rebuild, check).
 ## Follow-ups from U18 (2026-12-01)
 
 ### B78.tests — Mobile: calendar day view in landscape
-- **Status:** PENDING
+- **Status:** DONE
 - **Description:** D141. `(tabs)/calendar.tsx`. Landscape means `useWindowDimensions()` width > height.
 - **Contract:**
   - The chrome `ScrollView` (`screen-scroll`, above the grid) has `maxHeight` of at most 30% of the
@@ -798,9 +798,9 @@ U18 (deploy, APK rebuild, check).
   - Long-press drag from the bank onto the grid still schedules a Block in landscape (existing
     drag test, run with landscape dimensions).
 - **Acceptance Criteria:**
-  - [ ] Test: at 844×390 the chrome strip is capped, the grid has its minimum height, and hour labels render
-  - [ ] Test: at 844×390 the bank row holds search and chips and the hint is absent; at 390×844 the hint shows
-  - [ ] Test: a bank drop at 844×390 still creates a Block
+  - [x] Test: at 844×390 the chrome strip is capped, the grid has its minimum height, and hour labels render
+  - [x] Test: at 844×390 the bank row holds search and chips and the hint is absent; at 390×844 the hint shows
+  - [x] Test: a bank drop at 844×390 still creates a Block
 
 ### B78.impl — Mobile: calendar day view in landscape
 - **Status:** PENDING
