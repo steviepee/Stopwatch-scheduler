@@ -1,8 +1,19 @@
 # Standing Orders — Build 3a
 
-Current as of 2026-11-29. Read this, then `prd.md`.
+Current as of 2026-12-01. Read this, then `prd.md`.
 
 ## 0. Pick up here
+
+**>>> RESTART THE LOOP FIRST (stopped 2026-12-01 by the user, clean stop) <<<**
+B78.tests is DONE (00c4dd8); B78.impl (calendar day view in landscape) is the only PENDING task.
+From the repo root:
+```bash
+PATH="/root/.local/bin:$PATH" ./ralph.sh --max 1
+```
+Then U19 in `prd.md` (deploy over the air, check the calendar in both orientations). U18 passed
+2026-12-01; B79 (Coach keyboard in portrait) is HOLD, low priority. Commits since 0e277e8 are
+not pushed.
+
 
 **Build 3a follow-ups (2026-11-29).** The loop finished B60–B67, B69 and B70 on 2026-11-19
 (last 0e277e8). U15 passed. U16 was deployed as 0e277e8 (revision 0000012, phone OTA on
